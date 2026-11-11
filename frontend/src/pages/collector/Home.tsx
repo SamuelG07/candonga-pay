@@ -1,41 +1,68 @@
 import { useEffect, useState } from 'react';
+import { Link, Route, Routes } from 'react-router-dom';
 import Layout from '../../components/Layout';
 import { api } from '../../lib/api';
+import { MapPin, Truck, Activity, ScanLine } from 'lucide-react';
+import CollectorCharge from './Charge';
 
-export default function CollectorHome() {
+function Dashboard() {
   const [trip, setTrip] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api
-      .get('/trips/me')
-      .then((r) => setTrip(r.data))
-      .catch(() => setTrip(null))
-      .finally(() => setLoading(false));
+    api.get('/trips/me').then((r) => setTrip(r.data)).catch(() => setTrip(null));
   }, []);
 
   return (
-    <Layout title="Cobrador">
-      <div className="bg-white p-6 rounded-2xl shadow-sm border">
-        <h2 className="text-lg font-semibold mb-2">Viagem actual</h2>
-        {loading ? (
-          <p className="text-gray-500">A carregar...</p>
-        ) : trip ? (
-          <div className="space-y-1 text-sm">
-            <p>
-              <span className="text-gray-500">Rota:</span> {trip.route?.name}
-            </p>
-            <p>
-              <span className="text-gray-500">Veículo:</span> {trip.vehicle?.plate}
-            </p>
-            <p>
-              <span className="text-gray-500">Estado:</span> {trip.status}
-            </p>
-          </div>
-        ) : (
-          <p className="text-gray-500">Nenhuma viagem activa.</p>
-        )}
+    <Layout title="Início">
+      <div className="space-y-5">
+        <div className="card p-5">
+          <h2 className="font-semibold text-slate-900 mb-3">Viagem actual</h2>
+          {trip ? (
+            <div className="space-y-3">
+              <InfoRow icon={MapPin} label="Rota" value={trip.route?.name} />
+              <InfoRow icon={Truck} label="Veículo" value={trip.vehicle?.plate} />
+              <InfoRow icon={Activity} label="Estado" value={trip.status} badge />
+              <p className="text-[11px] text-slate-400 font-mono pt-2 border-t border-slate-100">
+                Trip ID: {trip.id}
+              </p>
+            </div>
+          ) : (
+            <p className="text-sm text-slate-500 py-4 text-center">Sem viagem activa.</p>
+          )}
+        </div>
+
+        <Link
+          to="charge"
+          className="flex items-center justify-center gap-2 w-full bg-gradient-to-r from-brand-600 to-violet-600 text-white font-semibold py-4 rounded-2xl shadow-lift hover:brightness-110 transition"
+        >
+          <ScanLine className="w-5 h-5" />
+          Cobrar viagem
+        </Link>
       </div>
     </Layout>
+  );
+}
+
+function InfoRow({ icon: Icon, label, value, badge }: any) {
+  return (
+    <div className="flex items-center justify-between text-sm">
+      <span className="flex items-center gap-2 text-slate-500">
+        <Icon className="w-4 h-4" /> {label}
+      </span>
+      {badge ? (
+        <span className="badge bg-brand-50 text-brand-700">{value}</span>
+      ) : (
+        <span className="font-medium text-slate-800">{value ?? '—'}</span>
+      )}
+    </div>
+  );
+}
+
+export default function CollectorHome() {
+  return (
+    <Routes>
+      <Route index element={<Dashboard />} />
+      <Route path="charge" element={<CollectorCharge />} />
+    </Routes>
   );
 }
