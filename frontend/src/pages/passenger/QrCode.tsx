@@ -16,9 +16,7 @@ export default function PassengerQr() {
       const { data } = await api.post('/qr/me');
       setToken(data.token);
       setExpiresAt(data.expiresAt);
-    } finally {
-      setLoading(false);
-    }
+    } finally { setLoading(false); }
   };
 
   useEffect(() => {
@@ -42,12 +40,10 @@ export default function PassengerQr() {
         <div className="card p-8 text-center">
           {!token ? (
             <>
-              <div className="w-16 h-16 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-4">
+              <div className="w-16 h-16 rounded-2xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400 flex items-center justify-center mx-auto mb-4">
                 <QrIcon className="w-8 h-8" />
               </div>
-              <p className="text-slate-500 mb-6 text-sm">
-                Gera um QR temporário para o cobrador ler.
-              </p>
+              <p className="subheading mb-6 text-sm">Gera um QR temporário para o cobrador ler.</p>
               <button onClick={generate} disabled={loading} className="btn-primary w-full">
                 {loading && <Loader2 className="w-4 h-4 animate-spin" />}
                 {loading ? 'A gerar...' : 'Gerar QR Code'}
@@ -55,29 +51,21 @@ export default function PassengerQr() {
             </>
           ) : (
             <>
-              <div className={`inline-block p-4 rounded-2xl ${expired ? 'opacity-30' : 'bg-white'}`}>
+              <div className={`inline-block p-4 rounded-2xl bg-white ${expired ? 'opacity-30' : ''}`}>
                 <QRCodeSVG value={token} size={220} level="M" />
               </div>
 
               <div className="mt-5">
                 {expired ? (
-                  <span className="badge bg-rose-50 text-rose-700">Expirado</span>
+                  <span className="badge-danger">Expirado</span>
                 ) : (
-                  <span className="badge bg-emerald-50 text-emerald-700">
-                    Válido por {minutes}:{seconds}
-                  </span>
+                  <span className="badge-success">Válido por {minutes}:{seconds}</span>
                 )}
               </div>
 
-              <p className="text-xs text-slate-500 mt-4">
-                Mostra este código ao cobrador.
-              </p>
+              <p className="text-xs subheading mt-4">Mostra este código ao cobrador.</p>
 
-              <button
-                onClick={generate}
-                disabled={loading}
-                className="btn-ghost w-full mt-5"
-              >
+              <button onClick={generate} disabled={loading} className="btn-ghost w-full mt-5">
                 <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
                 Gerar novo
               </button>
@@ -85,9 +73,9 @@ export default function PassengerQr() {
           )}
         </div>
 
-        <div className="card p-4 text-xs text-slate-500 leading-relaxed">
+        <div className="card p-4 text-xs subheading leading-relaxed">
           <p>
-            <strong className="text-slate-700">Nota:</strong> o QR Code é apenas um identificador.
+            <strong className="heading">Nota:</strong> o QR Code é apenas um identificador.
             O pagamento é sempre confirmado pelo backend. Válido por 5 minutos e de uso único.
           </p>
         </div>

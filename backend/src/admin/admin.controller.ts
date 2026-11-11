@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, Patch, Query, UseGuards } from '@nestjs/common';
-import { IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsEnum } from 'class-validator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -19,6 +19,21 @@ export class AdminController {
   @Get('reports/financial')
   financial(@Query('from') from?: string, @Query('to') to?: string) {
     return this.admin.financialReport(from, to);
+  }
+
+  @Get('reports/area')
+  area(@Query('range') range?: 'today' | 'week' | 'month' | 'year') {
+    return this.admin.areaReport(range ?? 'month');
+  }
+
+  @Get('reports/heatmap')
+  heatmap() {
+    return this.admin.heatmapReport();
+  }
+
+  @Get('reports/top-collectors')
+  topCollectors(@Query('limit') limit?: string) {
+    return this.admin.topCollectors(limit ? parseInt(limit, 10) : 5);
   }
 
   @Get('reports/operational')

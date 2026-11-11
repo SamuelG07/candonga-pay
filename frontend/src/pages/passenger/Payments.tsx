@@ -15,36 +15,34 @@ export default function PassengerPayments() {
   return (
     <Layout title="Viagens">
       <div className="card p-5">
-        <h2 className="font-semibold text-slate-900 mb-3">Histórico de pagamentos</h2>
+        <h2 className="font-semibold heading mb-3">Histórico de pagamentos</h2>
         {loading ? (
-          <div className="space-y-3">
-            {[1, 2, 3].map((i) => <div key={i} className="skeleton h-16" />)}
-          </div>
+          <div className="space-y-3">{[1,2,3].map((i) => <div key={i} className="skeleton h-16" />)}</div>
         ) : items.length === 0 ? (
           <div className="text-center py-10">
-            <Receipt className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-            <p className="text-sm text-slate-500">Ainda sem viagens pagas.</p>
+            <Receipt className="w-10 h-10 text-slate-300 dark:text-neutral-700 mx-auto mb-3" />
+            <p className="text-sm subheading">Ainda sem viagens pagas.</p>
           </div>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-slate-100 dark:divide-neutral-800">
             {items.map((p) => (
               <li key={p.id} className="py-4">
                 <div className="flex justify-between items-start gap-3">
                   <div>
-                    <p className="font-medium text-slate-800">{p.trip?.route?.name ?? '—'}</p>
-                    <p className="text-xs text-slate-500 mt-0.5">{formatDate(p.createdAt)}</p>
+                    <p className="font-medium heading">{p.trip?.route?.name ?? '—'}</p>
+                    <p className="text-xs subheading mt-0.5">{formatDate(p.createdAt)}</p>
                     {p.receipt && (
-                      <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
+                      <p className="text-xs subheading mt-1 flex items-center gap-1">
                         <CheckCircle2 className="w-3 h-3 text-emerald-500" />
                         <span className="font-mono">{p.receipt.code}</span>
                       </p>
                     )}
                   </div>
                   <div className="text-right">
-                    <p className="font-semibold text-brand-600">
-                      {formatKz(p.amount)} <span className="text-xs text-slate-500">{p.currency}</span>
+                    <p className="font-semibold text-brand-600 dark:text-brand-400">
+                      {formatKz(p.amount)} <span className="text-xs subheading">{p.currency}</span>
                     </p>
-                    <span className="badge bg-emerald-50 text-emerald-700 mt-1">{p.status}</span>
+                    <span className="badge-success mt-1">{p.status}</span>
                   </div>
                 </div>
               </li>
