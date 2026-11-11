@@ -1,0 +1,43 @@
+import { Body, Controller, Get, Param, Patch, Query, UseGuards } from '@nestjs/common';
+import { IsEnum, IsOptional, IsString } from 'class-validator';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
+import { UserRole, UserStatus } from '@prisma/client';
+import { AdminService } from './admin.service';
+
+class SetStatusDto {
+  @IsEnum(UserStatus) status: UserStatus;
+}
+
+@Controller('admin')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.ADMIN)
+export class AdminController {
+  constructor(private admin: AdminService) {}
+
+  @Get('reports/financial')
+  financial(@Query('from') from?: string, @Query('to') to?: string) {
+    return this.admin.financialReport(from, to);
+  }
+
+  @Get('reports/operational')
+  operational() {
+    return this.admin.operationalReport();
+  }
+
+  @Get('users')
+  users(@Query('role') role?: UserRole) {
+    return this.admin.listUsers(role);
+  }
+
+  @Patch('users/:id/status')
+  setStatus(@Param('id') id: string, @Body() dto: SetStatusDto) {
+    return this.admin.setUserStatus(id, dto.status);
+  }
+
+  @Get('payments')
+  payments() {
+    return this.admin.listAllPayments();
+  }
+}

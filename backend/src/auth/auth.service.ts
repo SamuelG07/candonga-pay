@@ -1,10 +1,14 @@
-import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
+import { UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
-import { UserRole } from '@prisma/client';
 
 @Injectable()
 export class AuthService {
@@ -29,27 +33,18 @@ export class AuthService {
         email: dto.email,
         phone: dto.phone,
         passwordHash,
-        role: dto.role,
+        role: UserRole.PASSENGER,
       },
     });
 
-    if (dto.role === UserRole.PASSENGER) {
-      await this.prisma.passenger.create({
-        data: {
-          userId: user.id,
-          wallet: {
-            create: { currency: 'AOA', balance: 0 },
-          },
+    await this.prisma.passenger.create({
+      data: {
+        userId: user.id,
+        wallet: {
+          create: { currency: 'AOA', balance: 0 },
         },
-      });
-    } else if (dto.role === UserRole.COLLECTOR) {
-      await this.prisma.collector.create({
-        data: {
-          userId: user.id,
-          employeeCode: `COL-${user.id.slice(0, 8).toUpperCase()}`,
-        },
-      });
-    }
+      },
+    });
 
     return this.signToken(user.id, user.email, user.role);
   }
@@ -88,4 +83,3 @@ export class AuthService {
     };
   }
 }
-
