@@ -1,0 +1,390 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- ENUMS ----------
+
+enum UserRole {
+  PASSENGER
+  COLLECTOR
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum WalletStatus {
+  ACTIVE
+  FROZEN
+  CLOSED
+}
+
+enum TransactionType {
+  TOPUP
+  PAYMENT
+  REFUND
+  ADJUSTMENT
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum LedgerDirection {
+  CREDIT
+  DEBIT
+}
+
+enum PaymentStatus {
+  PENDING
+  CONFIRMED
+  FAILED
+  CANCELLED
+}
+
+enum QrPurpose {
+  IDENTIFICATION
+  PAYMENT
+}
+
+enum RouteStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum VehicleStatus {
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+}
+
+enum TripStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum TariffStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum NotificationType {
+  PAYMENT_CONFIRMED
+  PAYMENT_FAILED
+  TOPUP
+  WALLET_ALERT
+  SYSTEM
+}
+
+// ---------- IDENTIDADE ----------
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  name         String     @db.VarChar(120)
+  email        String     @unique @db.VarChar(160)
+  phone        String?    @db.VarChar(20)
+  passwordHash String
+  role         UserRole
+  status       UserStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  lastLoginAt  DateTime?
+
+  passenger           Passenger?
+  collector           Collector?
+  refreshTokens       RefreshToken[]
+  notifications       Notification[]
+  auditLogs           AuditLog[]
+  createdTransactions FinancialTransaction[] @relation("TransactionCreatedBy")
+
+  @@index([role])
+  @@index([status])
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+model Passenger {
+  id             String     @id @default(uuid()) @db.Uuid
+  userId         String     @unique @db.Uuid
+  documentNumber String?    @db.VarChar(40)
+  status         UserStatus @default(ACTIVE)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  wallet   Wallet?
+  qrCodes  QrCode[]
+  payments Payment[]
+
+  @@map("passengers")
+}
+
+model Collector {
+  id           String     @id @default(uuid()) @db.Uuid
+  userId       String     @unique @db.Uuid
+  employeeCode String     @unique @db.VarChar(30)
+  status       UserStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  trips    Trip[]
+  payments Payment[]
+
+  @@map("collectors")
+}
+
+// ---------- CARTEIRA E LEDGER ----------
+
+model Wallet {
+  id          String       @id @default(uuid()) @db.Uuid
+  passengerId String       @unique @db.Uuid
+  currency    String       @default("AOA") @db.VarChar(3)
+  balance     Decimal      @default(0) @db.Decimal(14, 2)
+  version     Int          @default(0)
+  status      WalletStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  passenger     Passenger              @relation(fields: [passengerId], references: [id], onDelete: Restrict)
+  transactions  FinancialTransaction[]
+  ledgerEntries LedgerEntry[]
+
+  @@index([status])
+  @@map("wallets")
+}
+
+model FinancialTransaction {
+  id              String            @id @default(uuid()) @db.Uuid
+  walletId        String            @db.Uuid
+  type            TransactionType
+  amount          Decimal           @db.Decimal(14, 2)
+  currency        String            @default("AOA") @db.VarChar(3)
+  status          TransactionStatus @default(PENDING)
+  idempotencyKey  String            @unique @db.VarChar(120)
+  createdByUserId String?           @db.Uuid
+  createdAt       DateTime          @default(now())
+  completedAt     DateTime?
+
+  wallet        Wallet        @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  createdBy     User?         @relation("TransactionCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  ledgerEntries LedgerEntry[]
+  payment       Payment?
+
+  @@index([walletId, status])
+  @@index([status, createdAt])
+  @@map("financial_transactions")
+}
+
+model LedgerEntry {
+  id            String          @id @default(uuid()) @db.Uuid
+  walletId      String          @db.Uuid
+  transactionId String          @db.Uuid
+  direction     LedgerDirection
+  amount        Decimal         @db.Decimal(14, 2)
+  balanceBefore Decimal         @db.Decimal(14, 2)
+  balanceAfter  Decimal         @db.Decimal(14, 2)
+  createdAt     DateTime        @default(now())
+
+  wallet      Wallet               @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  transaction FinancialTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+
+  @@index([walletId, createdAt])
+  @@index([transactionId])
+  @@map("ledger_entries")
+}
+
+// ---------- OPERAÇÃO DE TRANSPORTE ----------
+
+model Route {
+  id          String      @id @default(uuid()) @db.Uuid
+  name        String      @db.VarChar(120)
+  origin      String      @db.VarChar(120)
+  destination String      @db.VarChar(120)
+  status      RouteStatus @default(ACTIVE)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  tariffs Tariff[]
+  trips   Trip[]
+
+  @@index([status])
+  @@map("routes")
+}
+
+model Vehicle {
+  id        String        @id @default(uuid()) @db.Uuid
+  plate     String        @unique @db.VarChar(20)
+  model     String?       @db.VarChar(80)
+  capacity  Int?
+  status    VehicleStatus @default(ACTIVE)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  trips Trip[]
+
+  @@index([status])
+  @@map("vehicles")
+}
+
+model Trip {
+  id          String     @id @default(uuid()) @db.Uuid
+  routeId     String     @db.Uuid
+  vehicleId   String     @db.Uuid
+  collectorId String     @db.Uuid
+  startedAt   DateTime?
+  endedAt     DateTime?
+  status      TripStatus @default(SCHEDULED)
+  createdAt   DateTime   @default(now())
+
+  route     Route     @relation(fields: [routeId], references: [id], onDelete: Restrict)
+  vehicle   Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  collector Collector @relation(fields: [collectorId], references: [id], onDelete: Restrict)
+  payments  Payment[]
+
+  @@index([routeId, startedAt])
+  @@index([collectorId, startedAt])
+  @@index([status])
+  @@map("trips")
+}
+
+model Tariff {
+  id        String       @id @default(uuid()) @db.Uuid
+  routeId   String       @db.Uuid
+  amount    Decimal      @db.Decimal(14, 2)
+  currency  String       @default("AOA") @db.VarChar(3)
+  validFrom DateTime
+  validTo   DateTime?
+  status    TariffStatus @default(ACTIVE)
+  createdAt DateTime     @default(now())
+
+  route    Route     @relation(fields: [routeId], references: [id], onDelete: Restrict)
+  payments Payment[]
+
+  @@index([routeId, validFrom])
+  @@index([status])
+  @@map("tariffs")
+}
+
+// ---------- PAGAMENTOS, QR E COMPROVATIVOS ----------
+
+model QrCode {
+  id          String    @id @default(uuid()) @db.Uuid
+  passengerId String    @db.Uuid
+  tokenHash   String    @unique
+  purpose     QrPurpose @default(IDENTIFICATION)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  passenger Passenger @relation(fields: [passengerId], references: [id], onDelete: Cascade)
+  payments  Payment[]
+
+  @@index([passengerId, expiresAt])
+  @@index([expiresAt])
+  @@map("qr_codes")
+}
+
+model Payment {
+  id             String        @id @default(uuid()) @db.Uuid
+  passengerId    String        @db.Uuid
+  collectorId    String        @db.Uuid
+  tripId         String        @db.Uuid
+  tariffId       String        @db.Uuid
+  transactionId  String        @unique @db.Uuid
+  qrCodeId       String?       @db.Uuid
+  amount         Decimal       @db.Decimal(14, 2)
+  currency       String        @default("AOA") @db.VarChar(3)
+  status         PaymentStatus @default(PENDING)
+  idempotencyKey String        @unique @db.VarChar(120)
+  createdAt      DateTime      @default(now())
+  confirmedAt    DateTime?
+
+  passenger   Passenger            @relation(fields: [passengerId], references: [id], onDelete: Restrict)
+  collector   Collector            @relation(fields: [collectorId], references: [id], onDelete: Restrict)
+  trip        Trip                 @relation(fields: [tripId], references: [id], onDelete: Restrict)
+  tariff      Tariff               @relation(fields: [tariffId], references: [id], onDelete: Restrict)
+  transaction FinancialTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  qrCode      QrCode?              @relation(fields: [qrCodeId], references: [id], onDelete: SetNull)
+  receipt     Receipt?
+
+  @@index([passengerId, createdAt])
+  @@index([collectorId, createdAt])
+  @@index([tripId])
+  @@index([status, createdAt])
+  @@map("payments")
+}
+
+model Receipt {
+  id          String   @id @default(uuid()) @db.Uuid
+  paymentId   String   @unique @db.Uuid
+  code        String   @unique @db.VarChar(40)
+  payloadHash String
+  issuedAt    DateTime @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@map("receipts")
+}
+
+// ---------- NOTIFICAÇÕES E AUDITORIA ----------
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @db.Uuid
+  type      NotificationType
+  title     String           @db.VarChar(160)
+  body      String
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  actorUserId String?  @db.Uuid
+  action      String   @db.VarChar(80)
+  entity      String   @db.VarChar(80)
+  entityId    String?  @db.VarChar(80)
+  metadata    Json?
+  ipAddress   String?  @db.VarChar(45)
+  createdAt   DateTime @default(now())
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([actorUserId, createdAt])
+  @@index([entity, entityId])
+  @@map("audit_logs")
+}

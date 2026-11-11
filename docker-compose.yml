@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:15
+    container_name: candonga-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: candonga
+      POSTGRES_PASSWORD: candonga_dev
+      POSTGRES_DB: candonga_pay
+    ports:
+      - "5432:5432"
+    volumes:
+      - candonga_pgdata:/var/lib/postgresql/data
+
+volumes:
+  candonga_pgdata:
