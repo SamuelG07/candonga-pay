@@ -70,3 +70,11 @@ body {
     @apply bg-coral-gradient;
   }
 }
+
+@media print {
+  aside, header, nav, .print\:hidden { display: none !important; }
+  main { padding: 0 !important; }
+  .lg\:pl-64 { padding-left: 0 !important; }
+  #receipt-card { box-shadow: none !important; border: 1px solid #e2e8f0 !important; }
+  body { background: white !important; color: black !important; }
+}

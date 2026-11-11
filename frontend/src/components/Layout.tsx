@@ -4,8 +4,10 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import {
   Home, Wallet, QrCode, Receipt, ScanLine, BarChart3, Users, LogOut, Sun, Moon,
-  Settings as SettingsIcon, SlidersHorizontal,
+  Settings as SettingsIcon, SlidersHorizontal, Bell,
 } from 'lucide-react';
+import Avatar from './Avatar';
+import NotificationsBell from './NotificationsBell';
 
 type NavItem = { to: string; label: string; icon: any; end?: boolean };
 
@@ -38,13 +40,7 @@ function ThemeToggle() {
   );
 }
 
-export default function Layout({
-  title,
-  children,
-}: {
-  title: string;
-  children: ReactNode;
-}) {
+export default function Layout({ title, children }: { title: string; children: ReactNode }) {
   const { user, logout } = useAuth();
   const location = useLocation();
   const role = user?.role ?? 'PASSENGER';
@@ -69,6 +65,7 @@ export default function Layout({
     items = [
       { to: base, label: 'Início', icon: Home, end: true },
       { to: `${base}/reports`, label: 'Relatórios', icon: BarChart3 },
+      { to: `${base}/payments`, label: 'Pagamentos', icon: Receipt },
       { to: `${base}/users`, label: 'Utilizadores', icon: Users },
       { to: `${base}/manage`, label: 'Gestão', icon: SlidersHorizontal },
       { to: `${base}/settings`, label: 'Definições', icon: SettingsIcon },
@@ -78,15 +75,15 @@ export default function Layout({
   const isActive = (item: NavItem) =>
     item.end ? location.pathname === item.to : location.pathname.startsWith(item.to);
 
-  const initials = (user?.name ?? user?.email ?? '?')
-    .split(' ').map((s) => s[0]).join('').slice(0, 2).toUpperCase();
-
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-neutral-950">
       <aside className="hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 lg:left-0 lg:w-64 bg-white dark:bg-wine-950 border-r border-slate-200 dark:border-wine-800">
         <div className="p-5 border-b border-slate-100 dark:border-wine-800 flex items-center justify-between">
           <Brand />
-          <ThemeToggle />
+          <div className="flex items-center gap-1">
+            <NotificationsBell base={base} />
+            <ThemeToggle />
+          </div>
         </div>
 
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
@@ -110,17 +107,15 @@ export default function Layout({
         </nav>
 
         <div className="p-3 border-t border-slate-100 dark:border-wine-800">
-          <div className="flex items-center gap-3 px-2 py-2">
-            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-crimson-600 to-coral-500 text-white flex items-center justify-center text-xs font-bold shrink-0">
-              {initials}
-            </div>
+          <Link to={`${base}/settings`} className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-slate-50 dark:hover:bg-wine-900 transition">
+            <Avatar src={user?.avatarUrl} name={user?.name} email={user?.email} size="md" />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold heading truncate">
                 {user?.name ?? user?.email}
               </p>
               <p className="text-[11px] subheading uppercase tracking-wide">{role}</p>
             </div>
-          </div>
+          </Link>
           <button
             onClick={logout}
             className="mt-2 w-full flex items-center gap-2 px-3 py-2 text-sm text-slate-600 hover:bg-brand-50 hover:text-crimson-700 rounded-lg transition dark:text-neutral-400 dark:hover:bg-wine-900 dark:hover:text-crimson-400"
@@ -134,10 +129,11 @@ export default function Layout({
         <div className="flex items-center justify-between px-4 py-3">
           <Brand compact />
           <div className="flex items-center gap-1">
+            <NotificationsBell base={base} />
+            <Link to={`${base}/settings`}>
+              <Avatar src={user?.avatarUrl} name={user?.name} email={user?.email} size="sm" />
+            </Link>
             <ThemeToggle />
-            <button onClick={logout} className="text-sm font-medium subheading px-2">
-              Sair
-            </button>
           </div>
         </div>
       </header>
@@ -160,9 +156,7 @@ export default function Layout({
                 key={item.to}
                 to={item.to}
                 className={`flex-1 min-w-[64px] flex flex-col items-center py-2.5 text-[11px] font-medium transition ${
-                  active
-                    ? 'text-crimson-600 dark:text-crimson-400'
-                    : 'text-slate-500 dark:text-neutral-500'
+                  active ? 'text-crimson-600 dark:text-crimson-400' : 'text-slate-500 dark:text-neutral-500'
                 }`}
               >
                 <item.icon className="w-5 h-5 mb-1" />

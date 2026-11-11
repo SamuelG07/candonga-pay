@@ -12,11 +12,13 @@ import { TripsModule } from './trips/trips.module';
 import { QrModule } from './qr/qr.module';
 import { PaymentsModule } from './payments/payments.module';
 import { AdminModule } from './admin/admin.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
+    NotificationsModule,
     AuthModule,
     WalletModule,
     RoutesModule,

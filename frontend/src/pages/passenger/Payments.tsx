@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Layout from '../../components/Layout';
 import { api } from '../../lib/api';
 import { formatKz, formatDate } from '../../lib/format';
@@ -26,25 +27,27 @@ export default function PassengerPayments() {
         ) : (
           <ul className="divide-y divide-slate-100 dark:divide-neutral-800">
             {items.map((p) => (
-              <li key={p.id} className="py-4">
-                <div className="flex justify-between items-start gap-3">
-                  <div>
-                    <p className="font-medium heading">{p.trip?.route?.name ?? '—'}</p>
-                    <p className="text-xs subheading mt-0.5">{formatDate(p.createdAt)}</p>
-                    {p.receipt && (
-                      <p className="text-xs subheading mt-1 flex items-center gap-1">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-                        <span className="font-mono">{p.receipt.code}</span>
+              <li key={p.id}>
+                <Link to={p.id} className="block py-4 hover:bg-slate-50 dark:hover:bg-wine-900/30 -mx-2 px-2 rounded-lg transition">
+                  <div className="flex justify-between items-start gap-3">
+                    <div>
+                      <p className="font-medium heading">{p.trip?.route?.name ?? '—'}</p>
+                      <p className="text-xs subheading mt-0.5">{formatDate(p.createdAt)}</p>
+                      {p.receipt && (
+                        <p className="text-xs subheading mt-1 flex items-center gap-1">
+                          <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                          <span className="font-mono">{p.receipt.code}</span>
+                        </p>
+                      )}
+                    </div>
+                    <div className="text-right">
+                      <p className="font-semibold text-crimson-600 dark:text-crimson-400">
+                        {formatKz(p.amount)} <span className="text-xs subheading">{p.currency}</span>
                       </p>
-                    )}
+                      <span className="badge-success mt-1">{p.status}</span>
+                    </div>
                   </div>
-                  <div className="text-right">
-                    <p className="font-semibold text-brand-600 dark:text-brand-400">
-                      {formatKz(p.amount)} <span className="text-xs subheading">{p.currency}</span>
-                    </p>
-                    <span className="badge-success mt-1">{p.status}</span>
-                  </div>
-                </div>
+                </Link>
               </li>
             ))}
           </ul>

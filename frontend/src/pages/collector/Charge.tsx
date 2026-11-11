@@ -3,6 +3,7 @@ import Layout from '../../components/Layout';
 import { api } from '../../lib/api';
 import { formatKz } from '../../lib/format';
 import { CheckCircle2, AlertCircle, Loader2, ScanLine, User } from 'lucide-react';
+import QrScanner from '../../components/QrScanner';
 
 export default function CollectorCharge() {
   const [tripId, setTripId] = useState('');
@@ -12,8 +13,8 @@ export default function CollectorCharge() {
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const resolveQr = async (e: FormEvent) => {
-    e.preventDefault();
+  const resolveQr = async (e?: FormEvent) => {
+    e?.preventDefault();
     setErr(''); setLookup(null); setReceipt(null);
     try {
       const { data } = await api.post('/qr/resolve', { qrToken });
@@ -21,6 +22,14 @@ export default function CollectorCharge() {
     } catch (e: any) {
       setErr(e.response?.data?.message ?? 'QR inválido');
     }
+  };
+
+  const handleScan = (token: string) => {
+    setQrToken(token);
+    setErr(''); setLookup(null); setReceipt(null);
+    api.post('/qr/resolve', { qrToken: token })
+      .then((r) => setLookup(r.data))
+      .catch((e) => setErr(e.response?.data?.message ?? 'QR inválido'));
   };
 
   const pay = async () => {
@@ -39,7 +48,7 @@ export default function CollectorCharge() {
       <div className="space-y-4 max-w-xl">
         <form onSubmit={resolveQr} className="card p-5 space-y-3">
           <h2 className="font-semibold heading flex items-center gap-2">
-            <span className="w-6 h-6 rounded-full bg-brand-600 text-white text-xs font-bold flex items-center justify-center">1</span>
+            <span className="w-6 h-6 rounded-full bg-crimson-600 text-white text-xs font-bold flex items-center justify-center">1</span>
             Identificar viagem
           </h2>
           <input
@@ -49,11 +58,14 @@ export default function CollectorCharge() {
           />
 
           <h2 className="font-semibold heading flex items-center gap-2 pt-2">
-            <span className="w-6 h-6 rounded-full bg-brand-600 text-white text-xs font-bold flex items-center justify-center">2</span>
+            <span className="w-6 h-6 rounded-full bg-crimson-600 text-white text-xs font-bold flex items-center justify-center">2</span>
             Ler QR do passageiro
           </h2>
+
+          <QrScanner onResult={handleScan} />
+
           <textarea
-            placeholder="Cola o token do QR" value={qrToken}
+            placeholder="Ou cola o token manualmente" value={qrToken}
             onChange={(e) => setQrToken(e.target.value)}
             rows={2} className="input font-mono text-xs resize-none" required
           />
@@ -61,7 +73,7 @@ export default function CollectorCharge() {
             <ScanLine className="w-4 h-4" /> Validar QR
           </button>
           {err && (
-            <div className="flex items-start gap-2 text-sm bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-400 px-3 py-2.5 rounded-lg border border-brand-100 dark:border-brand-900">
+            <div className="flex items-start gap-2 text-sm bg-brand-50 text-crimson-700 dark:bg-crimson-500/10 dark:text-crimson-400 px-3 py-2.5 rounded-lg border border-crimson-100 dark:border-crimson-900">
               <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" /> {err}
             </div>
           )}
@@ -70,24 +82,19 @@ export default function CollectorCharge() {
         {lookup && (
           <div className="card p-5 space-y-4">
             <h2 className="font-semibold heading flex items-center gap-2">
-              <span className="w-6 h-6 rounded-full bg-brand-600 text-white text-xs font-bold flex items-center justify-center">3</span>
+              <span className="w-6 h-6 rounded-full bg-crimson-600 text-white text-xs font-bold flex items-center justify-center">3</span>
               Confirmar pagamento
             </h2>
             <div className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-neutral-800 rounded-xl">
-              <div className="w-10 h-10 rounded-full bg-brand-100 dark:bg-brand-500/10 text-brand-700 dark:text-brand-400 flex items-center justify-center">
+              <div className="w-10 h-10 rounded-full bg-crimson-100 dark:bg-crimson-500/10 text-crimson-700 dark:text-crimson-400 flex items-center justify-center">
                 <User className="w-5 h-5" />
               </div>
               <div>
                 <p className="text-sm font-semibold heading">{lookup.passengerName}</p>
-                <p className="text-xs subheading">
-                  Saldo: {formatKz(lookup.walletBalance)} {lookup.walletCurrency}
-                </p>
+                <p className="text-xs subheading">Saldo: {formatKz(lookup.walletBalance)} {lookup.walletCurrency}</p>
               </div>
             </div>
-            <button
-              onClick={pay} disabled={loading || !tripId}
-              className="btn w-full bg-emerald-600 hover:bg-emerald-700 text-white"
-            >
+            <button onClick={pay} disabled={loading || !tripId} className="btn w-full bg-emerald-600 hover:bg-emerald-700 text-white">
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
               {loading ? 'A processar...' : 'Confirmar pagamento'}
             </button>

@@ -8,6 +8,8 @@ import PassengerWallet from './Wallet';
 import PassengerQr from './QrCode';
 import PassengerPayments from './Payments';
 import Settings from '../Settings';
+import Notifications from '../Notifications';
+import ReceiptDetail from '../ReceiptDetail';
 
 function Dashboard() {
   const [wallet, setWallet] = useState<any>(null);
@@ -84,6 +86,8 @@ export default function PassengerHome() {
       <Route path="wallet" element={<PassengerWallet />} />
       <Route path="qr" element={<PassengerQr />} />
       <Route path="payments" element={<PassengerPayments />} />
+      <Route path="payments/:id" element={<ReceiptDetail />} />
+      <Route path="notifications" element={<Notifications />} />
       <Route path="settings" element={<Settings />} />
     </Routes>
   );

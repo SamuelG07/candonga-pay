@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { ProcessPaymentDto } from './dto/process-payment.dto';
 
 function hashToken(token: string) {
@@ -15,32 +16,34 @@ function hashToken(token: string) {
 
 @Injectable()
 export class PaymentsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private notifications: NotificationsService,
+  ) {}
 
   async processPayment(collectorUserId: string, dto: ProcessPaymentDto) {
-    const collector = await this.prisma.collector.findUnique({
-      where: { userId: collectorUserId },
-    });
+    const collector = await this.prisma.collector.findUnique({ where: { userId: collectorUserId } });
     if (!collector) throw new ForbiddenException('Apenas cobradores');
 
-    const trip = await this.prisma.trip.findUnique({ where: { id: dto.tripId } });
+    const trip = await this.prisma.trip.findUnique({
+      where: { id: dto.tripId },
+      include: { route: true },
+    });
     if (!trip) throw new NotFoundException('Viagem não encontrada');
-    if (trip.collectorId !== collector.id)
-      throw new ForbiddenException('Viagem não pertence a este cobrador');
-    if (trip.status !== 'IN_PROGRESS')
-      throw new BadRequestException('Viagem não está em curso');
+    if (trip.collectorId !== collector.id) throw new ForbiddenException('Viagem não pertence a este cobrador');
+    if (trip.status !== 'IN_PROGRESS') throw new BadRequestException('Viagem não está em curso');
 
-    // Idempotência antecipada
     const existing = await this.prisma.payment.findUnique({
       where: { idempotencyKey: dto.idempotencyKey },
       include: { receipt: true },
     });
-    if (existing) {
-      return { message: 'Pagamento já processado (idempotência)', payment: existing };
-    }
+    if (existing) return { message: 'Pagamento já processado (idempotência)', payment: existing };
 
     const hash = hashToken(dto.qrToken);
-    const qr = await this.prisma.qrCode.findUnique({ where: { tokenHash: hash } });
+    const qr = await this.prisma.qrCode.findUnique({
+      where: { tokenHash: hash },
+      include: { passenger: { select: { userId: true } } },
+    });
     if (!qr) throw new BadRequestException('QR inválido');
     if (qr.revokedAt) throw new BadRequestException('QR revogado');
     if (qr.usedAt) throw new BadRequestException('QR já utilizado');
@@ -58,16 +61,12 @@ export class PaymentsService {
     });
     if (!tariff) throw new NotFoundException('Sem tarifa activa');
 
-    const wallet = await this.prisma.wallet.findUnique({
-      where: { passengerId: qr.passengerId },
-    });
+    const wallet = await this.prisma.wallet.findUnique({ where: { passengerId: qr.passengerId } });
     if (!wallet) throw new NotFoundException('Carteira não encontrada');
-    if (wallet.status !== 'ACTIVE')
-      throw new BadRequestException('Carteira inactiva');
+    if (wallet.status !== 'ACTIVE') throw new BadRequestException('Carteira inactiva');
 
     try {
       const result = await this.prisma.$transaction(async (tx) => {
-        // Claim atómico do QR
         const claimed = await tx.qrCode.updateMany({
           where: { id: qr.id, usedAt: null, revokedAt: null },
           data: { usedAt: new Date() },
@@ -76,8 +75,7 @@ export class PaymentsService {
 
         const current = await tx.wallet.findUnique({ where: { id: wallet.id } });
         if (!current) throw new NotFoundException('Carteira desapareceu');
-        if (current.balance.lt(tariff.amount))
-          throw new UnprocessableEntityException('Saldo insuficiente');
+        if (current.balance.lt(tariff.amount)) throw new UnprocessableEntityException('Saldo insuficiente');
 
         const balanceBefore = current.balance;
         const balanceAfter = balanceBefore.minus(tariff.amount);
@@ -140,6 +138,16 @@ export class PaymentsService {
         return { payment, receipt };
       });
 
+      // Notificação ao passageiro (fire-and-forget)
+      this.notifications
+        .create(
+          qr.passenger.userId,
+          'PAYMENT_CONFIRMED',
+          'Pagamento confirmado',
+          `${trip.route.name}: −${tariff.amount} ${tariff.currency}. Comprovativo ${result.receipt.code}.`,
+        )
+        .catch(() => {});
+
       return {
         message: 'Pagamento confirmado',
         payment: result.payment,
@@ -176,7 +184,13 @@ export class PaymentsService {
   async getReceipt(paymentId: string, userId: string, role: string) {
     const payment = await this.prisma.payment.findUnique({
       where: { id: paymentId },
-      include: { receipt: true, passenger: true, tariff: true },
+      include: {
+        receipt: true,
+        passenger: { include: { user: { select: { name: true, email: true } } } },
+        collector: { include: { user: { select: { name: true } } } },
+        tariff: true,
+        trip: { include: { route: true, vehicle: true } },
+      },
     });
     if (!payment) throw new NotFoundException('Pagamento não encontrado');
     if (role === 'PASSENGER' && payment.passenger.userId !== userId) {

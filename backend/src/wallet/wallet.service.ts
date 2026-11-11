@@ -1,24 +1,22 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { TopupDto } from './dto/topup.dto';
 import { Prisma } from '@prisma/client';
 
 @Injectable()
 export class WalletService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private notifications: NotificationsService,
+  ) {}
 
   async getMyWallet(userId: string) {
     const passenger = await this.prisma.passenger.findUnique({
       where: { userId },
       include: { wallet: true },
     });
-    if (!passenger || !passenger.wallet) {
-      throw new NotFoundException('Carteira não encontrada');
-    }
+    if (!passenger || !passenger.wallet) throw new NotFoundException('Carteira não encontrada');
     return passenger.wallet;
   }
 
@@ -27,13 +25,9 @@ export class WalletService {
       where: { userId },
       include: { wallet: true },
     });
-    if (!passenger || !passenger.wallet) {
-      throw new NotFoundException('Carteira não encontrada');
-    }
-
+    if (!passenger || !passenger.wallet) throw new NotFoundException('Carteira não encontrada');
     const wallet = passenger.wallet;
 
-    // Idempotência: verificar se esta chave já foi usada
     const existing = await this.prisma.financialTransaction.findUnique({
       where: { idempotencyKey: dto.idempotencyKey },
     });
@@ -46,17 +40,12 @@ export class WalletService {
     }
 
     const result = await this.prisma.$transaction(async (tx) => {
-      const current = await tx.wallet.findUnique({
-        where: { id: wallet.id },
-      });
-      if (!current) {
-        throw new NotFoundException('Carteira não encontrada');
-      }
+      const current = await tx.wallet.findUnique({ where: { id: wallet.id } });
+      if (!current) throw new NotFoundException('Carteira não encontrada');
 
       const balanceBefore = current.balance;
       const balanceAfter = balanceBefore.plus(dto.amount);
 
-      // Criar a transaction
       const txRecord = await tx.financialTransaction.create({
         data: {
           walletId: wallet.id,
@@ -69,7 +58,6 @@ export class WalletService {
         },
       });
 
-      // Criar o ledger entry
       await tx.ledgerEntry.create({
         data: {
           walletId: wallet.id,
@@ -81,17 +69,17 @@ export class WalletService {
         },
       });
 
-      // Actualizar o saldo
       await tx.wallet.update({
         where: { id: wallet.id },
-        data: {
-          balance: balanceAfter,
-          version: { increment: 1 },
-        },
+        data: { balance: balanceAfter, version: { increment: 1 } },
       });
 
       return txRecord;
     });
+
+    this.notifications
+      .create(userId, 'TOPUP', 'Recarga efectuada', `+${dto.amount} AOA adicionados à tua carteira.`)
+      .catch(() => {});
 
     return {
       message: 'Recarga simulada concluída',
@@ -106,22 +94,12 @@ export class WalletService {
       where: { userId },
       include: { wallet: true },
     });
-    if (!passenger || !passenger.wallet) {
-      throw new NotFoundException('Carteira não encontrada');
-    }
+    if (!passenger || !passenger.wallet) throw new NotFoundException('Carteira não encontrada');
 
     const entries = await this.prisma.ledgerEntry.findMany({
       where: { walletId: passenger.wallet.id },
       orderBy: { createdAt: 'desc' },
-      include: {
-        transaction: {
-          select: {
-            type: true,
-            status: true,
-            createdAt: true,
-          },
-        },
-      },
+      include: { transaction: { select: { type: true, status: true, createdAt: true } } },
     });
 
     return entries.map((e) => ({

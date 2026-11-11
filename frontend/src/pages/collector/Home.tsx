@@ -5,6 +5,8 @@ import { api } from '../../lib/api';
 import { MapPin, Truck, Activity, ScanLine } from 'lucide-react';
 import CollectorCharge from './Charge';
 import Settings from '../Settings';
+import Notifications from '../Notifications';
+import ReceiptDetail from '../ReceiptDetail';
 
 function Dashboard() {
   const [trip, setTrip] = useState<any>(null);
@@ -54,6 +56,7 @@ export default function CollectorHome() {
     <Routes>
       <Route index element={<Dashboard />} />
       <Route path="charge" element={<CollectorCharge />} />
+      <Route path="notifications" element={<Notifications />} />
       <Route path="settings" element={<Settings />} />
     </Routes>
   );
