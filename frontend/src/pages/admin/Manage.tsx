@@ -18,13 +18,13 @@ export default function AdminManage() {
 
   return (
     <Layout title="Gestão">
-      <div className="space-y-5">
-        <div className="card p-1.5 inline-flex gap-1 flex-wrap">
+      <div className="space-y-4">
+        <div className="card p-1.5 tab-scroll">
           {tabs.map((t) => (
             <button
               key={t.key}
               onClick={() => setTab(t.key)}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition ${
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap shrink-0 ${
                 tab === t.key
                   ? 'bg-crimson-600 text-white shadow-lift-crimson'
                   : 'text-slate-700 hover:bg-slate-100 dark:text-neutral-300 dark:hover:bg-neutral-800'
@@ -66,23 +66,25 @@ function RoutesTab() {
   };
 
   return (
-    <div className="space-y-4">
-      <form onSubmit={create} className="card p-4 grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome" className="input" required />
-        <input value={origin} onChange={(e) => setOrigin(e.target.value)} placeholder="Origem" className="input" required />
-        <input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Destino" className="input" required />
-        <button disabled={loading} className="btn-primary">
+    <div className="space-y-3">
+      <form onSubmit={create} className="card p-4 space-y-2">
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome da rota" className="input" required />
+        <div className="grid grid-cols-2 gap-2">
+          <input value={origin} onChange={(e) => setOrigin(e.target.value)} placeholder="Origem" className="input" required />
+          <input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Destino" className="input" required />
+        </div>
+        <button disabled={loading} className="btn-primary w-full">
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-          Criar
+          Criar rota
         </button>
       </form>
 
       <div className="card divide-y divide-slate-100 dark:divide-neutral-800">
         {items.map((r) => (
-          <div key={r.id} className="p-4 flex justify-between items-center">
-            <div>
-              <p className="font-medium heading">{r.name}</p>
-              <p className="text-xs subheading">{r.origin} → {r.destination}</p>
+          <div key={r.id} className="p-4 flex justify-between items-center gap-2">
+            <div className="min-w-0">
+              <p className="font-medium heading truncate">{r.name}</p>
+              <p className="text-xs subheading truncate">{r.origin} → {r.destination}</p>
             </div>
             <span className={r.status === 'ACTIVE' ? 'badge-success' : 'badge-neutral'}>{r.status}</span>
           </div>
@@ -118,23 +120,25 @@ function VehiclesTab() {
   };
 
   return (
-    <div className="space-y-4">
-      <form onSubmit={create} className="card p-4 grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
+    <div className="space-y-3">
+      <form onSubmit={create} className="card p-4 space-y-2">
         <input value={plate} onChange={(e) => setPlate(e.target.value)} placeholder="Matrícula (ex: LD-01-AA)" className="input" required />
-        <input value={model} onChange={(e) => setModel(e.target.value)} placeholder="Modelo (opcional)" className="input" />
-        <input type="number" value={capacity} onChange={(e) => setCapacity(e.target.value)} placeholder="Capacidade" className="input" />
-        <button disabled={loading} className="btn-primary">
+        <div className="grid grid-cols-2 gap-2">
+          <input value={model} onChange={(e) => setModel(e.target.value)} placeholder="Modelo" className="input" />
+          <input type="number" value={capacity} onChange={(e) => setCapacity(e.target.value)} placeholder="Capacidade" className="input" />
+        </div>
+        <button disabled={loading} className="btn-primary w-full">
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-          Criar
+          Criar veículo
         </button>
       </form>
 
       <div className="card divide-y divide-slate-100 dark:divide-neutral-800">
         {items.map((v) => (
-          <div key={v.id} className="p-4 flex justify-between items-center">
-            <div>
-              <p className="font-medium heading font-mono">{v.plate}</p>
-              <p className="text-xs subheading">{v.model ?? '—'} · {v.capacity ?? '—'} lugares</p>
+          <div key={v.id} className="p-4 flex justify-between items-center gap-2">
+            <div className="min-w-0">
+              <p className="font-medium heading font-mono truncate">{v.plate}</p>
+              <p className="text-xs subheading truncate">{v.model ?? '—'} · {v.capacity ?? '—'} lugares</p>
             </div>
             <span className={v.status === 'ACTIVE' ? 'badge-success' : 'badge-neutral'}>{v.status}</span>
           </div>
@@ -171,26 +175,26 @@ function TariffsTab() {
   };
 
   return (
-    <div className="space-y-4">
-      <form onSubmit={create} className="card p-4 grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+    <div className="space-y-3">
+      <form onSubmit={create} className="card p-4 space-y-2">
         <select value={routeId} onChange={(e) => setRouteId(e.target.value)} className="input" required>
           <option value="">Seleccionar rota…</option>
           {routes.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
         </select>
         <input type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Valor (AOA)" className="input" required />
-        <button disabled={loading} className="btn-primary">
+        <button disabled={loading} className="btn-primary w-full">
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
           Definir tarifa
         </button>
+        <p className="text-[11px] subheading">Nova tarifa desactiva automaticamente a anterior da mesma rota.</p>
       </form>
-      <p className="text-xs subheading">Definir nova tarifa desactiva automaticamente a tarifa activa anterior da mesma rota.</p>
 
       <div className="card divide-y divide-slate-100 dark:divide-neutral-800">
         {items.map((t) => (
-          <div key={t.id} className="p-4 flex justify-between items-center">
-            <div>
+          <div key={t.id} className="p-4 flex justify-between items-center gap-2">
+            <div className="min-w-0">
               <p className="font-medium heading">{formatKz(t.amount)} AOA</p>
-              <p className="text-xs subheading">Rota: {routes.find((r) => r.id === t.routeId)?.name ?? t.routeId.slice(0, 8)}</p>
+              <p className="text-xs subheading truncate">Rota: {routes.find((r) => r.id === t.routeId)?.name ?? t.routeId.slice(0, 8)}</p>
             </div>
             <span className={t.status === 'ACTIVE' ? 'badge-success' : 'badge-neutral'}>{t.status}</span>
           </div>
@@ -241,8 +245,8 @@ function TripsTab() {
   };
 
   return (
-    <div className="space-y-4">
-      <form onSubmit={create} className="card p-4 grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
+    <div className="space-y-3">
+      <form onSubmit={create} className="card p-4 space-y-2">
         <select value={routeId} onChange={(e) => setRouteId(e.target.value)} className="input" required>
           <option value="">Rota…</option>
           {routes.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
@@ -255,29 +259,31 @@ function TripsTab() {
           <option value="">Cobrador…</option>
           {collectors.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
-        <button disabled={loading} className="btn-primary">
+        <button disabled={loading} className="btn-primary w-full">
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-          Agendar
+          Agendar viagem
         </button>
       </form>
 
       <div className="card divide-y divide-slate-100 dark:divide-neutral-800">
         {items.map((t) => (
-          <div key={t.id} className="p-4 flex flex-wrap justify-between items-center gap-3">
-            <div>
-              <p className="font-medium heading">{t.route?.name} · {t.vehicle?.plate}</p>
-              <p className="text-xs subheading">Cobrador: {t.collector?.userId ? t.collector.userId.slice(0, 8) : '—'}</p>
-            </div>
-            <div className="flex items-center gap-2">
+          <div key={t.id} className="p-4">
+            <div className="flex justify-between items-start gap-2 mb-2">
+              <div className="min-w-0">
+                <p className="font-medium heading truncate">{t.route?.name}</p>
+                <p className="text-xs subheading truncate">{t.vehicle?.plate}</p>
+              </div>
               <span className={
                 t.status === 'IN_PROGRESS' ? 'badge-danger' :
                 t.status === 'COMPLETED' ? 'badge-success' : 'badge-neutral'
               }>{t.status}</span>
+            </div>
+            <div className="flex justify-end gap-2">
               {t.status === 'SCHEDULED' && (
-                <button onClick={() => act(t.id, 'start')} className="text-xs font-semibold text-crimson-600 dark:text-crimson-400">Iniciar</button>
+                <button onClick={() => act(t.id, 'start')} className="text-xs font-semibold text-crimson-600 dark:text-crimson-400 py-2 px-3 -mr-3">Iniciar</button>
               )}
               {t.status === 'IN_PROGRESS' && (
-                <button onClick={() => act(t.id, 'end')} className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">Terminar</button>
+                <button onClick={() => act(t.id, 'end')} className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 py-2 px-3 -mr-3">Terminar</button>
               )}
             </div>
           </div>

@@ -1,5 +1,3 @@
-import { API_URL } from '../lib/url';
-
 type Props = {
   src?: string | null;
   name?: string | null;
@@ -19,8 +17,9 @@ export default function Avatar({ src, name, email, size = 'md', ring }: Props) {
   const label = (name ?? email ?? '?')
     .split(' ').map((s) => s[0]).join('').slice(0, 2).toUpperCase();
 
+  // src já vem como "/uploads/avatars/xxx.jpg" — o proxy trata disso
   const fullSrc = src
-    ? (src.startsWith('http') ? src : `${API_URL}${src}`)
+    ? (src.startsWith('http') ? src : src)
     : null;
 
   return (

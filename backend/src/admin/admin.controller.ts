@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Param, Patch, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Query, Req, UseGuards } from '@nestjs/common';
 import { IsEnum } from 'class-validator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { UserRole, UserStatus } from '@prisma/client';
 import { AdminService } from './admin.service';
+import { AuditService } from '../audit/audit.service';
 
 class SetStatusDto {
   @IsEnum(UserStatus) status: UserStatus;
@@ -14,7 +15,7 @@ class SetStatusDto {
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
 export class AdminController {
-  constructor(private admin: AdminService) {}
+  constructor(private admin: AdminService, private audit: AuditService) {}
 
   @Get('reports/financial')
   financial(@Query('from') from?: string, @Query('to') to?: string) {
@@ -47,12 +48,34 @@ export class AdminController {
   }
 
   @Patch('users/:id/status')
-  setStatus(@Param('id') id: string, @Body() dto: SetStatusDto) {
-    return this.admin.setUserStatus(id, dto.status);
+  setStatus(@Param('id') id: string, @Body() dto: SetStatusDto, @Req() req: any) {
+    return this.admin.setUserStatus(id, dto.status, req.user.id);
   }
 
   @Get('payments')
   payments() {
     return this.admin.listAllPayments();
+  }
+
+  @Get('audit')
+  listAudit(
+    @Query('action') action?: string,
+    @Query('entity') entity?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.audit.list({
+      action,
+      entity,
+      from,
+      to,
+      limit: limit ? parseInt(limit, 10) : 200,
+    });
+  }
+
+  @Get('audit/stats')
+  auditStats() {
+    return this.audit.stats();
   }
 }

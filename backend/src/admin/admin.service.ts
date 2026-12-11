@@ -1,10 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
 import { UserRole, UserStatus } from '@prisma/client';
 
 @Injectable()
 export class AdminService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private audit: AuditService) {}
 
   async financialReport(from?: string, to?: string) {
     const dateFilter =
@@ -193,13 +194,22 @@ export class AdminService {
     });
   }
 
-  async setUserStatus(userId: string, status: UserStatus) {
+  async setUserStatus(userId: string, status: UserStatus, actorUserId?: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException('Utilizador não encontrado');
-    return this.prisma.user.update({
-      where: { id: userId }, data: { status },
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: { status },
       select: { id: true, email: true, status: true },
     });
+    await this.audit.log({
+      actorUserId: actorUserId ?? null,
+      action: status === 'ACTIVE' ? 'USER_ACTIVATED' : 'USER_SUSPENDED',
+      entity: 'User',
+      entityId: userId,
+      metadata: { email: user.email, newStatus: status },
+    });
+    return updated;
   }
 
   async listAllPayments() {

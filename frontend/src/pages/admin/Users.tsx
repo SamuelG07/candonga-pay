@@ -19,7 +19,36 @@ export default function AdminUsers() {
 
   return (
     <Layout title="Utilizadores">
-      <div className="card overflow-hidden">
+      {/* Mobile: cards */}
+      <div className="mobile-only space-y-3">
+        {loading ? (
+          <div className="space-y-3">{[1,2,3].map((i) => <div key={i} className="skeleton h-24" />)}</div>
+        ) : users.map((u) => (
+          <div key={u.id} className="card p-4">
+            <div className="flex items-start justify-between gap-2 mb-2">
+              <div className="min-w-0">
+                <p className="font-semibold heading truncate">{u.name}</p>
+                <p className="text-xs subheading truncate">{u.email}</p>
+              </div>
+              <span className={u.status === 'ACTIVE' ? 'badge-success' : 'badge-danger'}>
+                {u.status}
+              </span>
+            </div>
+            <div className="flex items-center justify-between mt-2">
+              <span className="badge-neutral">{u.role}</span>
+              <button
+                onClick={() => toggle(u)}
+                className="text-xs font-semibold text-crimson-600 dark:text-crimson-400 py-2 px-2 -mr-2"
+              >
+                {u.status === 'ACTIVE' ? 'Suspender' : 'Activar'}
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop: tabela */}
+      <div className="desktop-only card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 dark:bg-neutral-800/50 text-left text-xs uppercase tracking-wide subheading">
@@ -40,19 +69,12 @@ export default function AdminUsers() {
                 <tr key={u.id} className="hover:bg-slate-50/50 dark:hover:bg-neutral-800/50">
                   <td className="px-4 py-3 font-medium heading">{u.name}</td>
                   <td className="px-4 py-3 subheading">{u.email}</td>
+                  <td className="px-4 py-3"><span className="badge-neutral">{u.role}</span></td>
                   <td className="px-4 py-3">
-                    <span className="badge-neutral">{u.role}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className={u.status === 'ACTIVE' ? 'badge-success' : 'badge-danger'}>
-                      {u.status}
-                    </span>
+                    <span className={u.status === 'ACTIVE' ? 'badge-success' : 'badge-danger'}>{u.status}</span>
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <button
-                      onClick={() => toggle(u)}
-                      className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300"
-                    >
+                    <button onClick={() => toggle(u)} className="text-xs font-semibold text-crimson-600 dark:text-crimson-400">
                       {u.status === 'ACTIVE' ? 'Suspender' : 'Activar'}
                     </button>
                   </td>

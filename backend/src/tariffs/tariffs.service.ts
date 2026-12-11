@@ -1,11 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
 import { CreateTariffDto } from './dto/create-tariff.dto';
 
 @Injectable()
 export class TariffsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private audit: AuditService) {}
 
   findAll(routeId?: string) {
     return this.prisma.tariff.findMany({
@@ -36,7 +37,7 @@ export class TariffsService {
       data: { status: 'INACTIVE', validTo: new Date() },
     });
 
-    return this.prisma.tariff.create({
+    const created = await this.prisma.tariff.create({
       data: {
         routeId: dto.routeId,
         amount: new Prisma.Decimal(dto.amount),
@@ -45,5 +46,12 @@ export class TariffsService {
         status: 'ACTIVE',
       },
     });
+    await this.audit.log({
+      action: 'TARIFF_CREATED',
+      entity: 'Tariff',
+      entityId: created.id,
+      metadata: { routeId: dto.routeId, amount: dto.amount, currency: dto.currency ?? 'AOA' },
+    });
+    return created;
   }
 }

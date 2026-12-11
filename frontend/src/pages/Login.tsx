@@ -116,6 +116,12 @@ export default function Login() {
               </div>
             )}
 
+            <div className="text-right -mt-2">
+              <Link to="/forgot-password" className="text-xs font-medium text-crimson-600 dark:text-crimson-400 hover:underline">
+                Esqueci-me da password
+              </Link>
+            </div>
+
             <button type="submit" disabled={loading} className="btn-primary w-full">
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
               {loading ? 'A entrar...' : 'Entrar'}

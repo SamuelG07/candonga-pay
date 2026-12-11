@@ -40,10 +40,14 @@ async function main() {
     },
   });
 
-  // 3. Rota Benfica–Mutamba
-  let route = await prisma.route.findFirst({
-    where: { name: 'Benfica–Mutamba' },
-  });
+  // 3. Rota Benfica–Mutamba (com coordenadas)
+  let route = await prisma.route.findFirst({ where: { name: 'Benfica–Mutamba' } });
+  const coords = {
+    originLat: -8.9681,
+    originLng: 13.1644,
+    destinationLat: -8.8147,
+    destinationLng: 13.2303,
+  };
   if (!route) {
     route = await prisma.route.create({
       data: {
@@ -51,7 +55,13 @@ async function main() {
         origin: 'Benfica',
         destination: 'Mutamba',
         status: 'ACTIVE',
+        ...coords,
       },
+    });
+  } else {
+    route = await prisma.route.update({
+      where: { id: route.id },
+      data: coords,
     });
   }
 

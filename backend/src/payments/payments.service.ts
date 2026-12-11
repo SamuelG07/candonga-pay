@@ -49,13 +49,10 @@ export class PaymentsService {
     if (qr.usedAt) throw new BadRequestException('QR já utilizado');
     if (qr.expiresAt < new Date()) throw new BadRequestException('QR expirado');
 
-    const now = new Date();
     const tariff = await this.prisma.tariff.findFirst({
       where: {
         routeId: trip.routeId,
         status: 'ACTIVE',
-        validFrom: { lte: now },
-        OR: [{ validTo: null }, { validTo: { gt: now } }],
       },
       orderBy: { validFrom: 'desc' },
     });
@@ -138,7 +135,6 @@ export class PaymentsService {
         return { payment, receipt };
       });
 
-      // Notificação ao passageiro (fire-and-forget)
       this.notifications
         .create(
           qr.passenger.userId,

@@ -1,9 +1,3 @@
-/*
-  Warnings:
-
-  - You are about to drop the `HealthCheck` table. If the table is not empty, all the data it contains will be lost.
-
-*/
 -- CreateEnum
 CREATE TYPE "UserRole" AS ENUM ('PASSENGER', 'COLLECTOR', 'ADMIN');
 
@@ -43,21 +37,21 @@ CREATE TYPE "TariffStatus" AS ENUM ('ACTIVE', 'INACTIVE');
 -- CreateEnum
 CREATE TYPE "NotificationType" AS ENUM ('PAYMENT_CONFIRMED', 'PAYMENT_FAILED', 'TOPUP', 'WALLET_ALERT', 'SYSTEM');
 
--- DropTable
-DROP TABLE "HealthCheck";
-
 -- CreateTable
 CREATE TABLE "users" (
     "id" UUID NOT NULL,
     "name" VARCHAR(120) NOT NULL,
     "email" VARCHAR(160) NOT NULL,
     "phone" VARCHAR(20),
+    "avatarUrl" TEXT,
     "passwordHash" TEXT NOT NULL,
     "role" "UserRole" NOT NULL,
     "status" "UserStatus" NOT NULL DEFAULT 'ACTIVE',
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "lastLoginAt" TIMESTAMP(3),
+    "resetToken" TEXT,
+    "resetTokenExpires" TIMESTAMP(3),
 
     CONSTRAINT "users_pkey" PRIMARY KEY ("id")
 );
@@ -148,6 +142,10 @@ CREATE TABLE "routes" (
     "name" VARCHAR(120) NOT NULL,
     "origin" VARCHAR(120) NOT NULL,
     "destination" VARCHAR(120) NOT NULL,
+    "originLat" DOUBLE PRECISION,
+    "originLng" DOUBLE PRECISION,
+    "destinationLat" DOUBLE PRECISION,
+    "destinationLng" DOUBLE PRECISION,
     "status" "RouteStatus" NOT NULL DEFAULT 'ACTIVE',
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
@@ -269,6 +267,9 @@ CREATE TABLE "audit_logs" (
 
 -- CreateIndex
 CREATE UNIQUE INDEX "users_email_key" ON "users"("email");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "users_resetToken_key" ON "users"("resetToken");
 
 -- CreateIndex
 CREATE INDEX "users_role_idx" ON "users"("role");

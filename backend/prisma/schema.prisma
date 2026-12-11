@@ -7,8 +7,6 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ---------- ENUMS ----------
-
 enum UserRole {
   PASSENGER
   COLLECTOR
@@ -89,19 +87,20 @@ enum NotificationType {
   SYSTEM
 }
 
-// ---------- IDENTIDADE ----------
-
 model User {
   id           String     @id @default(uuid()) @db.Uuid
   name         String     @db.VarChar(120)
   email        String     @unique @db.VarChar(160)
   phone        String?    @db.VarChar(20)
+  avatarUrl    String?
   passwordHash String
   role         UserRole
   status       UserStatus @default(ACTIVE)
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
   lastLoginAt  DateTime?
+  resetToken        String?   @unique
+  resetTokenExpires DateTime?
 
   passenger           Passenger?
   collector           Collector?
@@ -161,8 +160,6 @@ model Collector {
   @@map("collectors")
 }
 
-// ---------- CARTEIRA E LEDGER ----------
-
 model Wallet {
   id          String       @id @default(uuid()) @db.Uuid
   passengerId String       @unique @db.Uuid
@@ -221,16 +218,18 @@ model LedgerEntry {
   @@map("ledger_entries")
 }
 
-// ---------- OPERAÇÃO DE TRANSPORTE ----------
-
 model Route {
-  id          String      @id @default(uuid()) @db.Uuid
-  name        String      @db.VarChar(120)
-  origin      String      @db.VarChar(120)
-  destination String      @db.VarChar(120)
-  status      RouteStatus @default(ACTIVE)
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  id             String      @id @default(uuid()) @db.Uuid
+  name           String      @db.VarChar(120)
+  origin         String      @db.VarChar(120)
+  destination    String      @db.VarChar(120)
+  originLat      Float?      @db.DoublePrecision
+  originLng      Float?      @db.DoublePrecision
+  destinationLat Float?      @db.DoublePrecision
+  destinationLng Float?      @db.DoublePrecision
+  status         RouteStatus @default(ACTIVE)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
 
   tariffs Tariff[]
   trips   Trip[]
@@ -293,8 +292,6 @@ model Tariff {
   @@map("tariffs")
 }
 
-// ---------- PAGAMENTOS, QR E COMPROVATIVOS ----------
-
 model QrCode {
   id          String    @id @default(uuid()) @db.Uuid
   passengerId String    @db.Uuid
@@ -354,8 +351,6 @@ model Receipt {
 
   @@map("receipts")
 }
-
-// ---------- NOTIFICAÇÕES E AUDITORIA ----------
 
 model Notification {
   id        String           @id @default(uuid()) @db.Uuid

@@ -6,35 +6,43 @@
 
 html, body, #root { height: 100%; }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
   @apply bg-slate-50 text-slate-900 antialiased
          dark:bg-neutral-950 dark:text-neutral-100;
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  overscroll-behavior-y: none;
 }
+
+/* Safe area iOS (notch + barra home) */
+.safe-b { padding-bottom: env(safe-area-inset-bottom); }
+.safe-t { padding-top: env(safe-area-inset-top); }
+
+/* Esconde scrollbars em tab navs e listas horizontais */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
 
 @layer components {
   .input {
-    @apply w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white
-           text-sm text-slate-900 placeholder:text-slate-400
+    @apply w-full px-4 py-3 rounded-lg border border-slate-300 bg-white
+           text-base sm:text-sm text-slate-900 placeholder:text-slate-400
            focus:outline-none focus:ring-2 focus:ring-crimson-500/40 focus:border-crimson-500
            transition
            dark:bg-neutral-900 dark:border-neutral-800 dark:text-neutral-100
            dark:placeholder:text-neutral-500 dark:focus:border-crimson-500;
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg
+    @apply inline-flex items-center justify-center gap-2 px-5 py-3 sm:py-2.5 rounded-lg
            font-semibold text-sm transition shadow-sm disabled:opacity-50
-           disabled:cursor-not-allowed;
+           disabled:cursor-not-allowed min-h-[44px] sm:min-h-0;
   }
-  .btn-primary {
-    @apply btn bg-crimson-600 hover:bg-crimson-700 text-white;
-  }
-  .btn-brand {
-    @apply btn bg-brand-600 hover:bg-brand-700 text-white;
-  }
-  .btn-coral {
-    @apply btn bg-coral-500 hover:bg-coral-600 text-white;
-  }
+  .btn-primary { @apply btn bg-crimson-600 hover:bg-crimson-700 text-white; }
+  .btn-brand { @apply btn bg-brand-600 hover:bg-brand-700 text-white; }
+  .btn-coral { @apply btn bg-coral-500 hover:bg-coral-600 text-white; }
   .btn-ghost {
     @apply btn bg-white border border-slate-200 text-slate-700 hover:bg-slate-50
            dark:bg-neutral-900 dark:border-neutral-800 dark:text-neutral-200
@@ -44,31 +52,29 @@ body {
     @apply bg-white rounded-2xl border border-slate-200 shadow-card
            dark:bg-neutral-900 dark:border-neutral-800 dark:shadow-card-dark;
   }
-  .badge { @apply inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium; }
-  .badge-success {
-    @apply badge bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400;
-  }
-  .badge-danger {
-    @apply badge bg-crimson-50 text-crimson-700 dark:bg-crimson-500/10 dark:text-crimson-400;
-  }
-  .badge-warn {
-    @apply badge bg-coral-50 text-coral-700 dark:bg-coral-500/10 dark:text-coral-400;
-  }
-  .badge-neutral {
-    @apply badge bg-slate-100 text-slate-700 dark:bg-neutral-800 dark:text-neutral-300;
-  }
-  .skeleton {
-    @apply animate-pulse bg-slate-200 rounded dark:bg-neutral-800;
-  }
+  .badge { @apply inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap; }
+  .badge-success { @apply badge bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400; }
+  .badge-danger { @apply badge bg-crimson-50 text-crimson-700 dark:bg-crimson-500/10 dark:text-crimson-400; }
+  .badge-warn { @apply badge bg-coral-50 text-coral-700 dark:bg-coral-500/10 dark:text-coral-400; }
+  .badge-neutral { @apply badge bg-slate-100 text-slate-700 dark:bg-neutral-800 dark:text-neutral-300; }
+  .skeleton { @apply animate-pulse bg-slate-200 rounded dark:bg-neutral-800; }
   .heading { @apply text-slate-900 dark:text-neutral-50; }
   .subheading { @apply text-slate-500 dark:text-neutral-400; }
+  .grad-hero { @apply bg-red-gradient dark:bg-red-gradient-dark; }
+  .grad-coral { @apply bg-coral-gradient; }
 
-  .grad-hero {
-    @apply bg-red-gradient dark:bg-red-gradient-dark;
+  /* Paginação/scroll horizontal de tabs */
+  .tab-scroll {
+    @apply flex gap-1 overflow-x-auto no-scrollbar -mx-1 px-1;
   }
-  .grad-coral {
-    @apply bg-coral-gradient;
-  }
+}
+
+/* Tabelas: só desktop, com tipografia menor em tablet */
+@media (max-width: 767px) {
+  .desktop-only { display: none !important; }
+}
+@media (min-width: 768px) {
+  .mobile-only { display: none !important; }
 }
 
 @media print {
@@ -77,4 +83,135 @@ body {
   .lg\:pl-64 { padding-left: 0 !important; }
   #receipt-card { box-shadow: none !important; border: 1px solid #e2e8f0 !important; }
   body { background: white !important; color: black !important; }
+}
+
+@keyframes pulse-ring {
+  0%   { transform: scale(0.6); opacity: 0.7; }
+  80%, 100% { transform: scale(2.4); opacity: 0; }
+}
+.pulse-ring {
+  animation: pulse-ring 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Esconde a atribuição padrão do Leaflet em mobile (fica no canto, pequena) */
+.leaflet-container { font-family: inherit; background: transparent; }
+.leaflet-control-attribution {
+  font-size: 9px !important;
+  background: rgba(255,255,255,0.7) !important;
+  padding: 0 4px !important;
+}
+.dark .leaflet-control-attribution {
+  background: rgba(0,0,0,0.5) !important;
+  color: #a3a3a3 !important;
+}
+
+/* ============================================================
+   HERO ANIMATION — transporte em movimento
+   ============================================================ */
+
+/* Rota tracejada a percorrer */
+@keyframes route-dash {
+  to { stroke-dashoffset: -20; }
+}
+.route-anim {
+  animation: route-dash 1.2s linear infinite;
+}
+
+/* Anel pulsante nos pontos de partida/chegada */
+@keyframes pulse-ring {
+  0%, 100% { transform: scale(1); opacity: 0.35; }
+  50%      { transform: scale(1.6); opacity: 0.08; }
+}
+.pulse-ring {
+  transform-origin: center;
+  animation: pulse-ring 2.4s ease-in-out infinite;
+}
+
+/* Halo suave do autocarro */
+@keyframes bus-halo {
+  0%, 100% { opacity: 0.18; transform: scale(1); }
+  50%      { opacity: 0.32; transform: scale(1.15); }
+}
+.bus-halo {
+  transform-origin: center;
+  animation: bus-halo 1.8s ease-in-out infinite;
+}
+
+/* Partículas cintilantes */
+@keyframes twinkle {
+  0%, 100% { opacity: 0.2; transform: scale(1); }
+  50%      { opacity: 0.8; transform: scale(1.6); }
+}
+.twinkle {
+  transform-origin: center;
+  animation: twinkle 2.5s ease-in-out infinite;
+}
+
+/* Cartões flutuantes */
+@keyframes float-card {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50%      { transform: translateY(-10px) rotate(-0.5deg); }
+}
+.float-card {
+  animation: float-card 4s ease-in-out infinite;
+}
+
+/* Respeitar quem prefere movimento reduzido */
+@media (prefers-reduced-motion: reduce) {
+  .route-anim, .pulse-ring, .bus-halo, .twinkle, .float-card {
+    animation: none !important;
+  }
+}
+
+/* ============================================================
+   NAVBAR + ANCHOR SCROLL
+   ============================================================ */
+
+html { scroll-behavior: smooth; }
+
+/* Compensar o header sticky ao saltar para uma âncora */
+section[id] { scroll-margin-top: 80px; }
+
+/* Efeito do header ao fazer scroll */
+.navbar-scrolled {
+  @apply shadow-md bg-white/95 dark:bg-neutral-950/95;
+}
+
+/* Underline animado nos links do menu */
+.nav-link {
+  @apply relative text-sm font-medium text-slate-600 dark:text-neutral-300 hover:text-slate-900 dark:hover:text-neutral-50 transition-colors py-2;
+}
+.nav-link::after {
+  content: '';
+  @apply absolute left-0 right-0 -bottom-0.5 h-0.5 bg-crimson-600 rounded-full;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.25s ease;
+}
+.nav-link:hover::after,
+.nav-link.active::after {
+  transform: scaleX(1);
+}
+.nav-link.active {
+  @apply text-slate-900 dark:text-neutral-50;
+}
+
+/* Menu mobile slide-in */
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.mobile-menu {
+  animation: slideDown 0.2s ease-out;
+}
+
+/* Fade-in ao entrar no viewport (IntersectionObserver via JS) */
+.reveal {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
 }
