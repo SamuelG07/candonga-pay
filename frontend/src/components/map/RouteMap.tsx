@@ -1,6 +1,6 @@
 import { Marker, Polyline, Popup } from 'react-leaflet';
 import { divIcon } from 'leaflet';
-import { useEffect } from 'react';
+
 import { MapPin, Navigation, AlertCircle } from 'lucide-react';
 import MapView from './MapView';
 

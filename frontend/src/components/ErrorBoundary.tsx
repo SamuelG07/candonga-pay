@@ -1,4 +1,5 @@
-import { Component, ErrorInfo, ReactNode } from 'react';
+import { Component } from 'react';
+import type { ErrorInfo, ReactNode } from 'react';
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
 
 type Props = { children: ReactNode };
@@ -24,25 +25,12 @@ export default class ErrorBoundary extends Component<Props, State> {
               <AlertTriangle className="w-10 h-10" />
             </div>
             <h1 className="text-2xl font-extrabold heading mb-2">Algo correu mal</h1>
-            <p className="subheading mb-8">
-              Ocorreu um erro inesperado. Tenta recarregar a página.
-            </p>
-            {this.state.error && (
-              <pre className="text-xs text-left bg-slate-100 dark:bg-neutral-900 p-3 rounded-lg mb-6 overflow-auto max-h-32 text-crimson-700 dark:text-crimson-400">
-                {this.state.error.message}
-              </pre>
-            )}
+            <p className="subheading mb-8">Ocorreu um erro inesperado. Tenta recarregar a página.</p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
-              <button
-                onClick={() => window.location.reload()}
-                className="btn-primary inline-flex items-center justify-center gap-2"
-              >
+              <button onClick={() => window.location.reload()} className="btn-primary">
                 <RefreshCw className="w-4 h-4" /> Recarregar
               </button>
-              <button
-                onClick={() => (window.location.href = '/')}
-                className="btn-ghost inline-flex items-center justify-center gap-2"
-              >
+              <button onClick={() => (window.location.href = '/')} className="btn-ghost">
                 <Home className="w-4 h-4" /> Início
               </button>
             </div>
