@@ -1,4 +1,5 @@
-import { FormEvent, useState } from 'react';
+import { useState } from 'react';
+import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { Mail, Loader2, CheckCircle2, ArrowLeft } from 'lucide-react';

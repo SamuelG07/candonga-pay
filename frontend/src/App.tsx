@@ -8,7 +8,7 @@ import CollectorHome from './pages/collector/Home';
 import AdminHome from './pages/admin/Home';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
-import NotFound from './pages/NotFound';
+
 import ErrorBoundary from './components/ErrorBoundary';
 
 export default function App() {

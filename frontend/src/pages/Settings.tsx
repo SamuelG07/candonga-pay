@@ -1,4 +1,5 @@
-import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
 import Layout from '../components/Layout';
 import { api } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
@@ -6,7 +7,7 @@ import { User, Phone, Mail, Lock, Loader2, CheckCircle2, Camera, Trash2 } from '
 import Avatar from '../components/Avatar';
 
 export default function Settings() {
-  const { user, updateUser } = useAuth();
+  const { updateUser } = useAuth();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');

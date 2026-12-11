@@ -1,6 +1,6 @@
 import { Marker, Polyline, Popup } from 'react-leaflet';
 import { divIcon } from 'leaflet';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { MapPin, Navigation, AlertCircle } from 'lucide-react';
 import MapView from './MapView';
 
@@ -52,11 +52,6 @@ type Props = {
 };
 
 export default function RouteMap({ route, vehicles = [], height = '320px', showOverlay = true }: Props) {
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setTick((x) => x + 1), 5000);
-    return () => clearInterval(t);
-  }, []);
 
   // GUARD: coords válidas?
   const hasCoords =
@@ -87,9 +82,14 @@ export default function RouteMap({ route, vehicles = [], height = '320px', showO
     );
   }
 
+  // TypeScript já sabe que são non-null após o guard `hasCoords`
+  const originLat = route.originLat!;
+  const originLng = route.originLng!;
+  const destinationLat = route.destinationLat!;
+  const destinationLng = route.destinationLng!;
   const center: [number, number] = [
-    (route.originLat + route.destinationLat) / 2,
-    (route.originLng + route.destinationLng) / 2,
+    (originLat + destinationLat) / 2,
+    (originLng + destinationLng) / 2,
   ];
 
   const activeVehicle = vehicles[0];

@@ -3,7 +3,7 @@ import Layout from '../../components/Layout';
 import { api } from '../../lib/api';
 import { formatDate } from '../../lib/format';
 import {
-  Shield, Search, Filter, Loader2, Activity,
+  Shield, Search, Activity,
   UserX, UserCheck, Route, Truck, CreditCard, Receipt,
   KeyRound, Wallet, Play,
 } from 'lucide-react';
