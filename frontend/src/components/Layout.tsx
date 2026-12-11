@@ -2,10 +2,7 @@ import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import {
-  Home, Wallet, QrCode, Receipt, ScanLine, BarChart3, Users, LogOut, Sun, Moon,
-  Settings as SettingsIcon, SlidersHorizontal, MapPin,
-} from 'lucide-react';
+import { Home, Wallet, QrCode, Receipt, ScanLine, BarChart3, Users, LogOut, Sun, Moon, Settings as SettingsIcon, SlidersHorizontal, MapPin, Shield } from 'lucide-react';
 import Avatar from './Avatar';
 import NotificationsBell from './NotificationsBell';
 
