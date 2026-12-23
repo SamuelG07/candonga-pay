@@ -16,13 +16,13 @@ export class QrController {
   constructor(private qr: QrService) {}
 
   @Post('me')
-  @Roles(UserRole.PASSENGER)
+  @Roles(UserRole.COLLECTOR)
   generate(@Req() req: any) {
-    return this.qr.generateForPassenger(req.user.id);
+    return this.qr.generateForCollector(req.user.id);
   }
 
   @Post('resolve')
-  @Roles(UserRole.COLLECTOR)
+  @Roles(UserRole.PASSENGER)
   resolve(@Req() req: any, @Body() dto: ResolveQrDto) {
     return this.qr.resolveToken(dto.qrToken, req.user.id);
   }

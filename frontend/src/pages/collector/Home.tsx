@@ -2,13 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, Route, Routes } from 'react-router-dom';
 import Layout from '../../components/Layout';
 import { api } from '../../lib/api';
-import {
-  MapPin, Truck, Activity, ScanLine, CheckCircle2, Loader2,
-  History as HistoryIcon, Play, AlertCircle,
-} from 'lucide-react';
-import CollectorCharge from './Charge';
+import { MapPin, Truck, Activity, CheckCircle2, Loader2, History as HistoryIcon, Play, QrCode, AlertCircle } from 'lucide-react';
 import CollectorHistory from './History';
-import CollectorChart from '../../components/CollectorChart';
 import Settings from '../Settings';
 import Notifications from '../Notifications';
 import ReceiptDetail from '../ReceiptDetail';
@@ -25,16 +20,14 @@ function Dashboard() {
   const [ending, setEnding] = useState(false);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
-  const [historyTrips, setHistoryTrips] = useState<any[]>([]);
+  const [qr, setQr] = useState<any>(null);
+  const [qrLoading, setQrLoading] = useState(false);
 
   const load = () => {
     api.get('/trips/me').then((r) => {
       setTrip(r.data);
-      if (r.data?.routeId) {
-        api.get(`/routes/${r.data.routeId}/live`).then((r2) => setLive(r2.data)).catch(() => {});
-      } else {
-        setLive(null);
-      }
+      if (r.data?.routeId) api.get(`/routes/${r.data.routeId}/live`).then((r2) => setLive(r2.data)).catch(() => {});
+      else setLive(null);
     }).catch(() => setTrip(null));
   };
 
@@ -42,7 +35,7 @@ function Dashboard() {
     load();
     api.get('/routes').then((r) => setRoutes(r.data.filter((x: any) => x.status === 'ACTIVE'))).catch(() => {});
     api.get('/vehicles').then((r) => setVehicles(r.data.filter((x: any) => x.status === 'ACTIVE'))).catch(() => {});
-    api.get('/trips/me/history').then((r) => setHistoryTrips(r.data)).catch(() => {});
+    api.get('/wallet/me').then(() => {}).catch(() => {});
     const t = setInterval(load, 15000);
     return () => clearInterval(t);
   }, []);
@@ -52,12 +45,9 @@ function Dashboard() {
     setErr(''); setMsg(''); setStarting(true);
     try {
       await api.post('/trips/me/start', { routeId, vehicleId });
-      setMsg('Viagem iniciada');
-      setRouteId(''); setVehicleId('');
-      load();
-    } catch (e: any) {
-      setErr(e.response?.data?.message ?? 'Erro ao iniciar');
-    } finally { setStarting(false); }
+      setMsg('Viagem iniciada'); setRouteId(''); setVehicleId(''); load();
+    } catch (e: any) { setErr(e.response?.data?.message ?? 'Erro ao iniciar'); }
+    finally { setStarting(false); }
   };
 
   const endTrip = async () => {
@@ -66,11 +56,18 @@ function Dashboard() {
     setEnding(true); setErr(''); setMsg('');
     try {
       await api.post(`/trips/${trip.id}/end`);
-      setMsg('Viagem terminada com sucesso.');
-      setTrip(null); setLive(null);
-    } catch (e: any) {
-      setErr(e.response?.data?.message ?? 'Erro ao terminar');
-    } finally { setEnding(false); }
+      setMsg('Viagem terminada'); setTrip(null); setLive(null); setQr(null);
+    } catch (e: any) { setErr(e.response?.data?.message ?? 'Erro ao terminar'); }
+    finally { setEnding(false); }
+  };
+
+  const generateQr = async () => {
+    setQrLoading(true); setErr('');
+    try {
+      const { data } = await api.post('/qr/me');
+      setQr(data);
+    } catch (e: any) { setErr(e.response?.data?.message ?? 'Erro ao gerar QR'); }
+    finally { setQrLoading(false); }
   };
 
   return (
@@ -83,50 +80,28 @@ function Dashboard() {
               <InfoRow icon={MapPin} label="Rota" value={trip.route?.name} />
               <InfoRow icon={Truck} label="Veículo" value={trip.vehicle?.plate} />
               <InfoRow icon={Activity} label="Estado" value={trip.status} badge />
-              <p className="text-[11px] subheading font-mono pt-2 border-t border-slate-100 dark:border-neutral-800">
-                ID: {trip.id}
-              </p>
+              <p className="text-[11px] subheading font-mono pt-2 border-t border-slate-100 dark:border-neutral-800">ID: {trip.id}</p>
             </div>
           ) : (
             <div className="space-y-3">
-              <p className="text-sm subheading text-center py-1">
-                {msg || 'Sem viagem activa.'}
-              </p>
-
-              {true && (
-                <>
-                  <div className="pt-2 border-t border-slate-100 dark:border-neutral-800 space-y-2">
-                    <p className="text-[11px] subheading font-medium uppercase tracking-wide">Iniciar nova viagem</p>
-                    <select
-                      value={routeId}
-                      onChange={(e) => setRouteId(e.target.value)}
-                      className="input text-sm"
-                    >
-                      <option value="">Seleccionar rota…</option>
-                      {routes.map((r) => (
-                        <option key={r.id} value={r.id}>{r.name}</option>
-                      ))}
-                    </select>
-                    <select
-                      value={vehicleId}
-                      onChange={(e) => setVehicleId(e.target.value)}
-                      className="input text-sm"
-                    >
-                      <option value="">Seleccionar veículo…</option>
-                      {vehicles.map((v) => (
-                        <option key={v.id} value={v.id}>{v.plate}</option>
-                      ))}
-                    </select>
-                    <button
-                      onClick={startTrip}
-                      disabled={starting || !routeId || !vehicleId}
-                      className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold py-3 rounded-xl transition text-sm"
-                    >
-                      {starting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-                      {starting ? 'A iniciar...' : 'Iniciar viagem'}
-                    </button>
-                  </div>
-                </>
+              <p className="text-sm subheading text-center py-1">{msg || 'Sem viagem activa.'}</p>
+              {routes.length > 0 && vehicles.length > 0 && (
+                <div className="pt-2 border-t border-slate-100 dark:border-neutral-800 space-y-2">
+                  <p className="text-[11px] subheading font-medium uppercase tracking-wide">Iniciar nova viagem</p>
+                  <select value={routeId} onChange={(e) => setRouteId(e.target.value)} className="input text-sm">
+                    <option value="">Seleccionar rota…</option>
+                    {routes.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                  </select>
+                  <select value={vehicleId} onChange={(e) => setVehicleId(e.target.value)} className="input text-sm">
+                    <option value="">Seleccionar veículo…</option>
+                    {vehicles.map((v) => <option key={v.id} value={v.id}>{v.plate}</option>)}
+                  </select>
+                  <button onClick={startTrip} disabled={starting || !routeId || !vehicleId}
+                    className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold py-3 rounded-xl text-sm">
+                    {starting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
+                    {starting ? 'A iniciar...' : 'Iniciar viagem'}
+                  </button>
+                </div>
               )}
             </div>
           )}
@@ -137,49 +112,45 @@ function Dashboard() {
           )}
         </div>
 
-        <CollectorChart trips={historyTrips} />
-
         {live?.route && (
           <div className="card overflow-hidden">
-            <div className="px-4 pt-4 pb-2">
-              <h2 className="font-semibold heading text-sm">Percurso</h2>
-            </div>
+            <div className="px-4 pt-4 pb-2"><h2 className="font-semibold heading text-sm">Percurso</h2></div>
             <RouteMap route={live.route} vehicles={live.vehicles} height="220px" />
           </div>
         )}
 
         {trip && (
           <>
+            <button onClick={generateQr} disabled={qrLoading}
+              className="w-full flex items-center justify-center gap-2 grad-coral text-white font-semibold py-4 rounded-2xl shadow-lift-crimson hover:brightness-110 transition text-sm">
+              {qrLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <QrCode className="w-4 h-4" />}
+              {qrLoading ? 'A gerar...' : 'Gerar QR da viagem'}
+            </button>
+
+            {qr && (
+              <div className="card p-4 text-center space-y-2">
+                <p className="text-xs subheading">Mostra este código ao passageiro</p>
+                <p className="text-lg font-bold heading">RCP-{qr.token.slice(0, 8).toUpperCase()}</p>
+                <p className="text-xs subheading">Token: <span className="font-mono break-all">{qr.token}</span></p>
+                <p className="text-xs subheading">Expira em {qr.ttlSeconds}s</p>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-3">
-              <Link
-                to="charge"
-                className="flex items-center justify-center gap-2 w-full grad-coral text-white font-semibold py-4 rounded-2xl shadow-lift-crimson hover:brightness-110 transition text-sm"
-              >
-                <ScanLine className="w-4 h-4" /> Cobrar
-              </Link>
-              <Link
-                to="history"
-                className="flex items-center justify-center gap-2 w-full bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 text-slate-800 dark:text-neutral-200 font-semibold py-4 rounded-2xl hover:bg-slate-50 dark:hover:bg-neutral-800 transition text-sm"
-              >
+              <Link to="history" className="flex items-center justify-center gap-2 w-full bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 text-slate-800 dark:text-neutral-200 font-semibold py-4 rounded-2xl text-sm">
                 <HistoryIcon className="w-4 h-4" /> Histórico
+              </Link>
+              <Link to="settings" className="flex items-center justify-center gap-2 w-full bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 text-slate-800 dark:text-neutral-200 font-semibold py-4 rounded-2xl text-sm">
+                Definições
               </Link>
             </div>
 
-            <button
-              onClick={endTrip}
-              disabled={ending}
-              className="w-full flex items-center justify-center gap-2 bg-white dark:bg-neutral-900 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-400 font-semibold py-3.5 rounded-2xl hover:bg-rose-50 dark:hover:bg-rose-950/30 transition disabled:opacity-50 text-sm"
-            >
+            <button onClick={endTrip} disabled={ending}
+              className="w-full flex items-center justify-center gap-2 bg-white dark:bg-neutral-900 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-400 font-semibold py-3.5 rounded-2xl text-sm">
               {ending ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
               {ending ? 'A terminar...' : 'Terminar viagem'}
             </button>
           </>
-        )}
-
-        {!trip && !err && msg && (
-          <div className="flex items-center gap-2 text-sm bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 px-3 py-2.5 rounded-lg border border-emerald-200 dark:border-emerald-900/50">
-            <CheckCircle2 className="w-4 h-4 shrink-0" /> {msg}
-          </div>
         )}
       </div>
     </Layout>
@@ -199,7 +170,6 @@ export default function CollectorHome() {
   return (
     <Routes>
       <Route index element={<Dashboard />} />
-      <Route path="charge" element={<CollectorCharge />} />
       <Route path="history" element={<CollectorHistory />} />
       <Route path="notifications" element={<Notifications />} />
       <Route path="payments/:id" element={<ReceiptDetail />} />

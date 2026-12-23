@@ -12,7 +12,7 @@ export class PaymentsController {
   constructor(private payments: PaymentsService) {}
 
   @Post()
-  @Roles(UserRole.COLLECTOR)
+  @Roles(UserRole.PASSENGER)
   process(@Req() req: any, @Body() dto: ProcessPaymentDto) {
     return this.payments.processPayment(req.user.id, dto);
   }

@@ -11,13 +11,24 @@ export class WalletService {
     private notifications: NotificationsService,
   ) {}
 
-  async getMyWallet(userId: string) {
+  private async getWalletForUser(userId: string) {
     const passenger = await this.prisma.passenger.findUnique({
       where: { userId },
       include: { wallet: true },
     });
-    if (!passenger || !passenger.wallet) throw new NotFoundException('Carteira não encontrada');
-    return passenger.wallet;
+    if (passenger?.wallet) return passenger.wallet;
+
+    const collector = await this.prisma.collector.findUnique({
+      where: { userId },
+      include: { wallet: true },
+    });
+    if (collector?.wallet) return collector.wallet;
+
+    throw new NotFoundException('Carteira não encontrada');
+  }
+
+  async getMyWallet(userId: string) {
+    return this.getWalletForUser(userId);
   }
 
   async topup(userId: string, dto: TopupDto) {
@@ -42,9 +53,8 @@ export class WalletService {
     const result = await this.prisma.$transaction(async (tx) => {
       const current = await tx.wallet.findUnique({ where: { id: wallet.id } });
       if (!current) throw new NotFoundException('Carteira não encontrada');
-
-      const balanceBefore = current.balance;
-      const balanceAfter = balanceBefore.plus(dto.amount);
+      const before = current.balance;
+      const after = before.plus(dto.amount);
 
       const txRecord = await tx.financialTransaction.create({
         data: {
@@ -64,14 +74,14 @@ export class WalletService {
           transactionId: txRecord.id,
           direction: 'CREDIT',
           amount: new Prisma.Decimal(dto.amount),
-          balanceBefore,
-          balanceAfter,
+          balanceBefore: before,
+          balanceAfter: after,
         },
       });
 
       await tx.wallet.update({
         where: { id: wallet.id },
-        data: { balance: balanceAfter, version: { increment: 1 } },
+        data: { balance: after, version: { increment: 1 } },
       });
 
       return txRecord;
@@ -90,18 +100,12 @@ export class WalletService {
   }
 
   async getMyTransactions(userId: string) {
-    const passenger = await this.prisma.passenger.findUnique({
-      where: { userId },
-      include: { wallet: true },
-    });
-    if (!passenger || !passenger.wallet) throw new NotFoundException('Carteira não encontrada');
-
+    const wallet = await this.getWalletForUser(userId);
     const entries = await this.prisma.ledgerEntry.findMany({
-      where: { walletId: passenger.wallet.id },
+      where: { walletId: wallet.id },
       orderBy: { createdAt: 'desc' },
       include: { transaction: { select: { type: true, status: true, createdAt: true } } },
     });
-
     return entries.map((e) => ({
       id: e.id,
       date: e.createdAt,

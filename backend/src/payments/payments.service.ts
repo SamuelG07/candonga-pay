@@ -1,18 +1,14 @@
 import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
+  BadRequestException, ForbiddenException, Injectable, NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { createHash, randomBytes } from 'crypto';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ProcessPaymentDto } from './dto/process-payment.dto';
 
-function hashToken(token: string) {
-  return createHash('sha256').update(token).digest('hex');
-}
+const hashToken = (t: string) => createHash('sha256').update(t).digest('hex');
 
 @Injectable()
 export class PaymentsService {
@@ -21,17 +17,9 @@ export class PaymentsService {
     private notifications: NotificationsService,
   ) {}
 
-  async processPayment(collectorUserId: string, dto: ProcessPaymentDto) {
-    const collector = await this.prisma.collector.findUnique({ where: { userId: collectorUserId } });
-    if (!collector) throw new ForbiddenException('Apenas cobradores');
-
-    const trip = await this.prisma.trip.findUnique({
-      where: { id: dto.tripId },
-      include: { route: true },
-    });
-    if (!trip) throw new NotFoundException('Viagem não encontrada');
-    if (trip.collectorId !== collector.id) throw new ForbiddenException('Viagem não pertence a este cobrador');
-    if (trip.status !== 'IN_PROGRESS') throw new BadRequestException('Viagem não está em curso');
+  async processPayment(passengerUserId: string, dto: ProcessPaymentDto) {
+    const passenger = await this.prisma.passenger.findUnique({ where: { userId: passengerUserId } });
+    if (!passenger) throw new ForbiddenException('Apenas passageiros');
 
     const existing = await this.prisma.payment.findUnique({
       where: { idempotencyKey: dto.idempotencyKey },
@@ -39,28 +27,37 @@ export class PaymentsService {
     });
     if (existing) return { message: 'Pagamento já processado (idempotência)', payment: existing };
 
-    const hash = hashToken(dto.qrToken);
     const qr = await this.prisma.qrCode.findUnique({
-      where: { tokenHash: hash },
-      include: { passenger: { select: { userId: true } } },
+      where: { tokenHash: hashToken(dto.qrToken) },
     });
     if (!qr) throw new BadRequestException('QR inválido');
     if (qr.revokedAt) throw new BadRequestException('QR revogado');
     if (qr.usedAt) throw new BadRequestException('QR já utilizado');
     if (qr.expiresAt < new Date()) throw new BadRequestException('QR expirado');
 
+    const trip = await this.prisma.trip.findFirst({
+      where: { collectorId: qr.collectorId, status: 'IN_PROGRESS' },
+      include: { route: true },
+      orderBy: { startedAt: 'desc' },
+    });
+    if (!trip) throw new BadRequestException('Sem viagem em curso');
+
+    const now = new Date();
     const tariff = await this.prisma.tariff.findFirst({
       where: {
         routeId: trip.routeId,
         status: 'ACTIVE',
+        validFrom: { lte: now },
+        OR: [{ validTo: null }, { validTo: { gt: now } }],
       },
       orderBy: { validFrom: 'desc' },
     });
     if (!tariff) throw new NotFoundException('Sem tarifa activa');
 
-    const wallet = await this.prisma.wallet.findUnique({ where: { passengerId: qr.passengerId } });
-    if (!wallet) throw new NotFoundException('Carteira não encontrada');
-    if (wallet.status !== 'ACTIVE') throw new BadRequestException('Carteira inactiva');
+    const passengerWallet = await this.prisma.wallet.findUnique({ where: { passengerId: passenger.id } });
+    const collectorWallet = await this.prisma.wallet.findUnique({ where: { collectorId: qr.collectorId } });
+    if (!passengerWallet) throw new NotFoundException('Carteira do passageiro não encontrada');
+    if (!collectorWallet) throw new NotFoundException('Carteira do cobrador não encontrada');
 
     try {
       const result = await this.prisma.$transaction(async (tx) => {
@@ -70,50 +67,81 @@ export class PaymentsService {
         });
         if (claimed.count === 0) throw new BadRequestException('QR já utilizado');
 
-        const current = await tx.wallet.findUnique({ where: { id: wallet.id } });
-        if (!current) throw new NotFoundException('Carteira desapareceu');
-        if (current.balance.lt(tariff.amount)) throw new UnprocessableEntityException('Saldo insuficiente');
+        const pW = await tx.wallet.findUnique({ where: { id: passengerWallet.id } });
+        const cW = await tx.wallet.findUnique({ where: { id: collectorWallet.id } });
+        if (!pW || !cW) throw new NotFoundException('Carteira desapareceu');
+        if (pW.balance.lt(tariff.amount)) throw new UnprocessableEntityException('Saldo insuficiente');
 
-        const balanceBefore = current.balance;
-        const balanceAfter = balanceBefore.minus(tariff.amount);
+        const pBefore = pW.balance;
+        const pAfter = pBefore.minus(tariff.amount);
+        const cBefore = cW.balance;
+        const cAfter = cBefore.plus(tariff.amount);
 
-        const txRecord = await tx.financialTransaction.create({
+        const txP = await tx.financialTransaction.create({
           data: {
-            walletId: wallet.id,
+            walletId: pW.id,
             type: 'PAYMENT',
             amount: tariff.amount,
             currency: tariff.currency,
             status: 'COMPLETED',
             idempotencyKey: dto.idempotencyKey,
-            createdByUserId: collectorUserId,
+            createdByUserId: passengerUserId,
+            completedAt: new Date(),
+          },
+        });
+
+        const txC = await tx.financialTransaction.create({
+          data: {
+            walletId: cW.id,
+            type: 'PAYMENT',
+            amount: tariff.amount,
+            currency: tariff.currency,
+            status: 'COMPLETED',
+            idempotencyKey: `${dto.idempotencyKey}-c`,
+            createdByUserId: passengerUserId,
             completedAt: new Date(),
           },
         });
 
         await tx.ledgerEntry.create({
           data: {
-            walletId: wallet.id,
-            transactionId: txRecord.id,
+            walletId: pW.id,
+            transactionId: txP.id,
             direction: 'DEBIT',
             amount: tariff.amount,
-            balanceBefore,
-            balanceAfter,
+            balanceBefore: pBefore,
+            balanceAfter: pAfter,
+          },
+        });
+        await tx.ledgerEntry.create({
+          data: {
+            walletId: cW.id,
+            transactionId: txC.id,
+            direction: 'CREDIT',
+            amount: tariff.amount,
+            balanceBefore: cBefore,
+            balanceAfter: cAfter,
           },
         });
 
-        const upd = await tx.wallet.updateMany({
-          where: { id: wallet.id, version: current.version },
-          data: { balance: balanceAfter, version: { increment: 1 } },
+        const updP = await tx.wallet.updateMany({
+          where: { id: pW.id, version: pW.version },
+          data: { balance: pAfter, version: { increment: 1 } },
         });
-        if (upd.count === 0) throw new BadRequestException('Conflito de concorrência');
+        if (updP.count === 0) throw new BadRequestException('Conflito passageiro');
+        const updC = await tx.wallet.updateMany({
+          where: { id: cW.id, version: cW.version },
+          data: { balance: cAfter, version: { increment: 1 } },
+        });
+        if (updC.count === 0) throw new BadRequestException('Conflito cobrador');
 
         const payment = await tx.payment.create({
           data: {
-            passengerId: qr.passengerId,
-            collectorId: collector.id,
+            passengerId: passenger.id,
+            collectorId: qr.collectorId,
             tripId: trip.id,
             tariffId: tariff.id,
-            transactionId: txRecord.id,
+            transactionId: txP.id,
             qrCodeId: qr.id,
             amount: tariff.amount,
             currency: tariff.currency,
@@ -135,20 +163,19 @@ export class PaymentsService {
         return { payment, receipt };
       });
 
-      this.notifications
-        .create(
-          qr.passenger.userId,
-          'PAYMENT_CONFIRMED',
-          'Pagamento confirmado',
-          `${trip.route.name}: −${tariff.amount} ${tariff.currency}. Comprovativo ${result.receipt.code}.`,
-        )
-        .catch(() => {});
+      this.notifications.create(
+        passengerUserId,
+        'PAYMENT_CONFIRMED',
+        'Pagamento confirmado',
+        `${trip.route.name}: −${tariff.amount} ${tariff.currency}. Comprovativo ${result.receipt.code}.`,
+      ).catch(() => {});
 
       return {
         message: 'Pagamento confirmado',
         payment: result.payment,
         receipt: result.receipt,
-        wallet: await this.prisma.wallet.findUnique({ where: { id: wallet.id } }),
+        walletPassenger: await this.prisma.wallet.findUnique({ where: { id: passengerWallet.id } }),
+        walletCollector: await this.prisma.wallet.findUnique({ where: { id: collectorWallet.id } }),
       };
     } catch (error: any) {
       if (error?.code === 'P2002') {
@@ -168,8 +195,7 @@ export class PaymentsService {
     return this.prisma.payment.findMany({
       where: { passengerId: passenger.id },
       include: {
-        receipt: true,
-        tariff: true,
+        receipt: true, tariff: true,
         trip: { include: { route: true } },
         collector: { include: { user: { select: { name: true } } } },
       },

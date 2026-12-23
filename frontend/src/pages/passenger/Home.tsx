@@ -6,6 +6,7 @@ import { formatKz } from '../../lib/format';
 import { Wallet as WalletIcon, QrCode, Receipt, Plus, MapPin } from 'lucide-react';
 import PassengerWallet from './Wallet';
 import PassengerQr from './QrCode';
+import ScanPay from './ScanPay';
 import PassengerPayments from './Payments';
 import Settings from '../Settings';
 import Notifications from '../Notifications';
@@ -113,7 +114,7 @@ export default function PassengerHome() {
     <Routes>
       <Route index element={<Dashboard />} />
       <Route path="wallet" element={<PassengerWallet />} />
-      <Route path="qr" element={<PassengerQr />} />
+      <Route path="scan" element={<ScanPay />} />
       <Route path="payments" element={<PassengerPayments />} />
       <Route path="payments/:id" element={<ReceiptDetail />} />
       <Route path="notifications" element={<Notifications />} />
