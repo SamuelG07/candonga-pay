@@ -139,7 +139,6 @@ model Passenger {
 
   user     User      @relation(fields: [userId], references: [id], onDelete: Restrict)
   wallet   Wallet?
-  qrCodes  QrCode[]
   payments Payment[]
 
   @@map("passengers")
@@ -154,15 +153,18 @@ model Collector {
   updatedAt    DateTime   @updatedAt
 
   user     User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  wallet   Wallet?
   trips    Trip[]
   payments Payment[]
+  qrCodes  QrCode[]
 
   @@map("collectors")
 }
 
 model Wallet {
   id          String       @id @default(uuid()) @db.Uuid
-  passengerId String       @unique @db.Uuid
+  passengerId String?      @unique @db.Uuid
+  collectorId String?      @unique @db.Uuid
   currency    String       @default("AOA") @db.VarChar(3)
   balance     Decimal      @default(0) @db.Decimal(14, 2)
   version     Int          @default(0)
@@ -170,7 +172,8 @@ model Wallet {
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
-  passenger     Passenger              @relation(fields: [passengerId], references: [id], onDelete: Restrict)
+  passenger     Passenger?             @relation(fields: [passengerId], references: [id], onDelete: Restrict)
+  collector     Collector?             @relation(fields: [collectorId], references: [id], onDelete: Restrict)
   transactions  FinancialTransaction[]
   ledgerEntries LedgerEntry[]
 
@@ -294,7 +297,7 @@ model Tariff {
 
 model QrCode {
   id          String    @id @default(uuid()) @db.Uuid
-  passengerId String    @db.Uuid
+  collectorId String    @db.Uuid
   tokenHash   String    @unique
   purpose     QrPurpose @default(IDENTIFICATION)
   expiresAt   DateTime
@@ -302,10 +305,10 @@ model QrCode {
   revokedAt   DateTime?
   createdAt   DateTime  @default(now())
 
-  passenger Passenger @relation(fields: [passengerId], references: [id], onDelete: Cascade)
+  collector Collector @relation(fields: [collectorId], references: [id], onDelete: Cascade)
   payments  Payment[]
 
-  @@index([passengerId, expiresAt])
+  @@index([collectorId, expiresAt])
   @@index([expiresAt])
   @@map("qr_codes")
 }
